@@ -85,6 +85,10 @@ specification:
   code), label encoding of the key URI, and that the interface covers every
   public method.
 
+`FinalityConventionTest` sweeps `src/`: every concrete class is final, marked
+`@final` or a listed exception (`Base2n`, vendored third-party code; the bundle
+class).
+
 `Encoder/Base2nTest` covers the generic `Base2n` encoder, including options the
 bundle itself does not use:
 
