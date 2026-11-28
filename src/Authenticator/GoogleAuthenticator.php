@@ -168,6 +168,35 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
+     * normalizeSecret() plus the RFC 4226 R6 length check (at least 128 bit).
+     * Called once per public entry point, so a short secret warns once per call.
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     */
+    private function checkedSecret(string $secret): string
+    {
+        $normalized = $this->normalizeSecret($secret);
+
+        // 5 bits per base32 character; trailing bits do not form a byte.
+        if (intdiv(\strlen($normalized) * 5, 8) < self::MIN_SECRET_BYTES) {
+            @trigger_error(sprintf('Using a secret shorter than %d bytes is deprecated since 8.3.0 and will throw an InvalidArgumentException in 9.0: RFC 4226 requires at least 128 bit (%d base32 characters).', self::MIN_SECRET_BYTES, (int) ceil(self::MIN_SECRET_BYTES * 8 / 5)), \E_USER_DEPRECATED);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Decode a checked secret into the raw HMAC key.
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     */
+    private function secretKey(string $secret): string
+    {
+        // decode() only returns null in strict mode, which is never used here.
+        return $this->getBase5Encoder()->decode($this->checkedSecret($secret)) ?? '';
+    }
+
+    /**
      * @throws InvalidArgumentException when $window is negative or larger than MAX_DISCREPANCY
      */
     private function assertWindow(int $window, string $name): void
@@ -185,18 +214,21 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
      */
     public function getCode(string $secret, ?int $time = null): string
     {
-        $time ??= (int) floor(time() / 30);
+        return $this->code($this->secretKey($secret), $time ?? (int) floor(time() / 30));
+    }
 
-        // decode() only returns null in strict mode, which is never used here.
-        $secret = $this->getBase5Encoder()->decode($this->normalizeSecret($secret)) ?? '';
-
+    /**
+     * HOTP value (RFC 4226) of the raw key for one counter / time slice.
+     */
+    private function code(string $key, int $time): string
+    {
         // 8-byte big-endian counter (RFC 4226). pack('J') covers the full 64-bit
         // range; for values below 2^32 it is byte-identical to the previous
         // pack('N') left-padded to 8 bytes, so existing codes are unaffected.
         $binaryTime = pack('J', $time);
 
         // hash with user secret
-        $hash = hash_hmac('SHA1', $binaryTime, $secret, true);
+        $hash = hash_hmac('SHA1', $binaryTime, $key, true);
 
         // get offset
         $offset = ord(substr($hash, -1));
@@ -220,20 +252,24 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
      * @param string $secret      A base32 encoded secret (whitespace and trailing "=" padding are ignored)
      * @param string $prefix      Optional label prefix
      * @param string $type        totp or hotp (case-insensitive)
-     * @param int    $counter     Initial counter value, used for the hotp type
+     * @param int    $counter     Initial counter value (not negative), used for the hotp type
      *
-     * @throws InvalidArgumentException when $secret is not a valid base32 string or $type is not totp/hotp
+     * @throws InvalidArgumentException when $secret is not a valid base32 string, $type is not totp/hotp or $counter is negative
      */
     public function getKeyURI(string $issuer, string $accountname, string $secret, string $prefix = '', string $type = 'totp', int $counter = 0): string
     {
         // https://github.com/google/google-authenticator/wiki/Key-Uri-Format
 
-        $secret = $this->normalizeSecret($secret);
+        $secret = $this->checkedSecret($secret);
 
         $type = strtolower($type);
         if ('totp' !== $type && 'hotp' !== $type) {
             // The given value is not echoed: it may come from user input.
             throw new InvalidArgumentException('type must be "totp" or "hotp"');
+        }
+
+        if ($counter < 0) {
+            throw new InvalidArgumentException(sprintf('counter must not be negative, %d given', $counter));
         }
 
         if ('' !== trim($prefix)) {
@@ -294,7 +330,7 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     public function verifyCode(string $secret, string $code, int $discrepancy = 1, ?int $notBeforeSlice = null, ?int $atTime = null): ?int
     {
         // Validate up front, even if the replay floor skips every slice.
-        $secret = $this->normalizeSecret($secret);
+        $key = $this->secretKey($secret);
         $this->assertWindow($discrepancy, 'discrepancy');
 
         $current = (int) floor(($atTime ?? time()) / 30);
@@ -306,8 +342,8 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
                 continue;
             }
 
-            // timing-safe comparison; getCode() is the known value, $code is user input
-            if (hash_equals($this->getCode($secret, $slice), $code)) {
+            // timing-safe comparison; the computed code is the known value, $code is user input
+            if (hash_equals($this->code($key, $slice), $code)) {
                 return $slice;
             }
         }
@@ -316,6 +352,10 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
+     * Returns the matched counter; the caller stores matched + 1 as the next
+     * expected counter. A match at PHP_INT_MAX exhausts the counter range: the
+     * user must be enrolled again with a new secret.
+     *
      * @param int $counter   the next expected counter (not negative)
      * @param int $lookAhead additional counters to try, 0 to MAX_DISCREPANCY
      *
@@ -323,7 +363,7 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
      */
     public function verifyHotp(string $secret, string $code, int $counter, int $lookAhead = 0): ?int
     {
-        $secret = $this->normalizeSecret($secret);
+        $key = $this->secretKey($secret);
 
         if ($counter < 0) {
             throw new InvalidArgumentException(sprintf('counter must not be negative, %d given', $counter));
@@ -337,8 +377,8 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
                 break;
             }
 
-            // timing-safe comparison; getCode() is the known value, $code is user input
-            if (hash_equals($this->getCode($secret, $counter + $i), $code)) {
+            // timing-safe comparison; the computed code is the known value, $code is user input
+            if (hash_equals($this->code($key, $counter + $i), $code)) {
                 return $counter + $i;
             }
         }

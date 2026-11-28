@@ -867,4 +867,66 @@ class GoogleAuthenticatorTest extends TestCase
             restore_error_handler();
         }
     }
+
+    // ---------------------------------------------------------------------
+    // Short secrets (RFC 4226 R6: at least 128 bit) and counter bounds
+    // ---------------------------------------------------------------------
+
+    /**
+     * Sweep: secrets of 1 to 30 base32 characters. Every entry point warns once
+     * per call exactly when the decoded key is shorter than 16 bytes.
+     */
+    public function testShortSecretsAreDeprecatedOncePerCall(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $calls = [
+            'getCode' => static fn (string $s) => $ga->getCode($s, 0),
+            'verifyCode' => static fn (string $s) => $ga->verifyCode($s, '000000', GoogleAuthenticatorInterface::MAX_DISCREPANCY, null, 1_700_000_000),
+            'verifyHotp' => static fn (string $s) => $ga->verifyHotp($s, '000000', 0, GoogleAuthenticatorInterface::MAX_DISCREPANCY),
+            'checkCode' => static fn (string $s) => $ga->checkCode($s, '000000'),
+            'getKeyURI' => static fn (string $s) => $ga->getKeyURI('Issuer', 'account', $s),
+        ];
+
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
+            if (\E_USER_DEPRECATED === $errno) {
+                $deprecations[] = $errstr;
+            }
+
+            return true;
+        });
+
+        try {
+            for ($length = 1; $length <= 30; ++$length) {
+                $secret = str_repeat('A', $length);
+                $keyBytes = intdiv($length * 5, 8);
+
+                foreach ($calls as $name => $call) {
+                    $deprecations = [];
+                    $call($secret);
+
+                    if ($keyBytes < 16) {
+                        $this->assertCount(1, $deprecations, \sprintf('%s() with %d characters (%d bytes)', $name, $length, $keyBytes));
+                        $this->assertStringContainsString('shorter than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
+                    } else {
+                        $this->assertSame([], $deprecations, \sprintf('%s() with %d characters (%d bytes)', $name, $length, $keyBytes));
+                    }
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    public function testGetKeyUriRejectsANegativeCounter(): void
+    {
+        foreach (['hotp', 'totp'] as $type) {
+            try {
+                $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', $type, -1);
+                $this->fail($type.': a negative counter must be rejected');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('counter must not be negative, -1 given', $e->getMessage());
+            }
+        }
+    }
 }

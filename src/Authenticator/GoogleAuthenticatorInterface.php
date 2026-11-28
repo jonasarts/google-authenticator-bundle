@@ -19,6 +19,10 @@ use InvalidArgumentException;
  * RFC 4226 (HOTP) / RFC 6238 (TOTP) one-time passwords, compatible with
  * Google Authenticator and other authenticator apps.
  *
+ * Secrets shorter than 16 bytes (26 base32 characters; RFC 4226 requires at
+ * least 128 bit) are deprecated in every method that takes one and will throw
+ * an InvalidArgumentException in 9.0.
+ *
  * Type-hint this interface (it is autowired to the bundle's service) and mock
  * it in your tests; the GoogleAuthenticator class becomes final in the next
  * major version.
@@ -81,9 +85,9 @@ interface GoogleAuthenticatorInterface
      *                            the URI carries it in canonical upper case)
      * @param string $prefix      Optional label prefix
      * @param string $type        totp or hotp (case-insensitive)
-     * @param int    $counter     Initial counter value, used for the hotp type
+     * @param int    $counter     Initial counter value (not negative), used for the hotp type
      *
-     * @throws InvalidArgumentException when $secret is not a valid base32 string or $type is not totp/hotp
+     * @throws InvalidArgumentException when $secret is not a valid base32 string, $type is not totp/hotp or $counter is negative
      */
     public function getKeyURI(string $issuer, string $accountname, string $secret, string $prefix = '', string $type = 'totp', int $counter = 0): string;
 
@@ -106,7 +110,8 @@ interface GoogleAuthenticatorInterface
     /**
      * Verify an HOTP code against the counters $counter … $counter + $lookAhead;
      * return the matched counter, or null. Store matched + 1 as the next counter
-     * (atomically) so a code cannot be redeemed twice. Timing-safe.
+     * (atomically) so a code cannot be redeemed twice. Timing-safe. A match at
+     * PHP_INT_MAX exhausts the counter range: enroll the user again.
      *
      * @param int $counter   the next expected counter (not negative)
      * @param int $lookAhead additional counters to try, 0 to MAX_DISCREPANCY
