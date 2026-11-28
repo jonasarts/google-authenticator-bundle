@@ -63,8 +63,13 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.3/8.4/8.5 × highest/lowest matrix, and the integration
-suite on PHP 8.3/8.4/8.5. The quality gates run on PHP 8.4.
+unit and integration suites on a PHP 8.3/8.4/8.5 × highest/lowest matrix. The
+quality gates run on PHP 8.4.
+
+GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
+the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)
+keeps the pins current and waits 3 days (`minimumReleaseAge`) before it
+auto-merges an update.
 
 `composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
 (loader-imported `services.yaml`) that the tool cannot detect.

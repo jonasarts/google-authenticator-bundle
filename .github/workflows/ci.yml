@@ -13,13 +13,13 @@ jobs:
     name: "Quality gates (PHP 8.4)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
-          tools: composer:v2, composer-require-checker, composer-unused
+          tools: composer:v2, composer-require-checker:4.24.0, composer-unused:0.9.6
           coverage: none
 
       - name: Validate composer.json
@@ -58,10 +58,10 @@ jobs:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
@@ -79,24 +79,30 @@ jobs:
         run: composer test
 
   integration:
-    name: "Integration tests (PHP ${{ matrix.php }})"
+    name: "Integration tests (PHP ${{ matrix.php }}, ${{ matrix.deps }} deps)"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
+        deps: [ 'highest', 'lowest' ]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
 
-      - name: Install dependencies
-        run: composer update --prefer-dist --no-progress
+      - name: Install dependencies (${{ matrix.deps }})
+        run: |
+          if [ "${{ matrix.deps }}" = "lowest" ]; then
+            composer update --prefer-lowest --prefer-dist --no-progress
+          else
+            composer update --prefer-dist --no-progress
+          fi
 
       - name: Integration tests
         run: composer test-integration
