@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Encoder;
 
+use ErrorException;
 use InvalidArgumentException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Encoder\Base2n;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -123,6 +124,26 @@ class Base2nTest extends TestCase
 
         $this->assertSame('0', $encoder->encode('0'));
         $this->assertSame('0', $encoder->decode('0'));
+    }
+
+    public function testDecodeOfPaddingOnlyInputYieldsEmptyStringWithoutWarning(): void
+    {
+        $base32 = new Base2n(5, self::RFC4648_BASE32, false, true, true);
+
+        // Stripping the padding must stop at the start of the string instead of
+        // reading offset -1 ("Uninitialized string offset" warning).
+        set_error_handler(static function (int $errno, string $errstr): never {
+            throw new ErrorException($errstr, 0, $errno);
+        });
+
+        try {
+            foreach (['=', '====', '========'] as $encoded) {
+                $this->assertSame('', $base32->decode($encoded), $encoded);
+                $this->assertSame('', $base32->decode($encoded, true), $encoded);
+            }
+        } finally {
+            restore_error_handler();
+        }
     }
 
     // ---------------------------------------------------------------------

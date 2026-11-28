@@ -237,7 +237,7 @@ class Base2n
 
         // Remove trailing padding characters
         if ($padFinalGroup) {
-            while ($encodedString[$lastNotatedIndex] == $padCharacter) {
+            while ($lastNotatedIndex >= 0 && $encodedString[$lastNotatedIndex] === $padCharacter) {
                 $encodedString = substr($encodedString, 0, $lastNotatedIndex);
                 --$lastNotatedIndex;
             }
