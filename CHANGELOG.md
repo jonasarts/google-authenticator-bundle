@@ -7,13 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.2.0] - 2026-11-28
+
+### Added
+
+- Unit tests for `Base2n` (RFC 4648 vectors, a round-trip sweep over all bit
+  widths and options, case-insensitive/strict decoding, parameter validation);
+  the unit suite now runs every test under `tests/` except `tests/Integration/`.
+
 ### Changed
 
+- Minimum PHP version lowered from 8.4 to 8.3. On PHP 8.3 Composer resolves
+  Symfony 7.x (Symfony 8 requires PHP 8.4). The code base is kept at the PHP 8.3
+  language level (Rector `php83` set, PHPStan `phpVersion: 80300`) and CI covers
+  PHP 8.3 – 8.5. Note: on PHP 8.3 the native `#[\Deprecated]` attribute on
+  `getQRCodeGoogleUrl()` is not enforced, so no runtime deprecation is emitted.
+- `setCodeLength()` throws an `InvalidArgumentException` for more than 8 digits
+  (RFC 4226). Longer codes only added leading zeros, and from 19 digits on
+  triggered a float-to-int PHP warning. Values below 6 are still raised to 6.
+- `getCode()`, `checkCode()` and `verifyCode()` throw an
+  `InvalidArgumentException` for a secret that is not a non-empty base32 string,
+  instead of silently computing codes from the valid part (an empty secret
+  produced codes anyone could compute). Whitespace and trailing `=` padding are
+  still accepted.
+- `getKeyURI()` throws an `InvalidArgumentException` unless `$type` is `totp` or
+  `hotp` (case-insensitive; normalized to lowercase). Its invalid-secret message
+  now reads "secret is not a valid base32 string".
 - Internal: applied current Rector rules (null-coalescing assignment, no `else`
   after `throw`) in `GoogleAuthenticator` and `Base2n`; no behaviour change.
 
 ### Fixed
 
+- `getKeyURI()` now adds `&digits=N` when the code length is not the default 6.
+  Previously an 8-digit setup produced a URI without `digits`, so authenticator
+  apps showed 6-digit codes that never matched.
+- `Base2n::decode()` no longer reads before the start of the string (PHP warning
+  "Uninitialized string offset -1") when the input consists only of padding.
+- `Base2n::decode()` returned an empty string for the encoded input `"0"`
+  (a falsy-string check inherited from the upstream library) instead of
+  decoding it. Only affects custom alphabets containing `0`; the bundle's own
+  Base32 alphabet does not, so `GoogleAuthenticator` behaviour is unchanged.
 - `config/reference.php` (a Symfony config-reference dump produced by the test
   kernel in debug mode) is no longer part of the repository or the dist package:
   the test kernel now uses a temporary project dir, so the file is never written
