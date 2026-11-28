@@ -5,6 +5,7 @@
          colors="true"
          failOnWarning="true"
          failOnDeprecation="true"
+         failOnRisky="true"
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
     <testsuites>

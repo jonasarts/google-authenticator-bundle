@@ -10,7 +10,9 @@ other jonasarts bundles.
 - PHP 8.3+
 - Composer
 
-No external services are needed — the suite is pure unit tests.
+No external services are needed. The unit suite is pure PHP; the integration
+suite boots a small test kernel (`tests/TestKernel.php`) in a temporary
+directory.
 
 ## Install the dev dependencies
 
@@ -60,19 +62,28 @@ checks run against the working tree, not only the staged content.
 
 ## Test suite
 
-The suite is defined in `phpunit.dist.xml`.
+Both suites are defined in `phpunit.dist.xml`, which fails on warnings,
+deprecations and risky tests.
 
 ### unit — `tests/`
 
 `GoogleAuthenticatorTest` exercises the TOTP/HOTP core against the official
 specification:
 
-- **RFC 6238 (TOTP)** and **RFC 4226 (HOTP)** test vectors.
-- Base32 encode/decode round-trip (the `Encoder\Base2n` implementation).
-- The discrepancy window (`checkCode()` accepting adjacent time steps).
-- The constant-time comparison guard (`hash_equals()`), secret generation
-  (`random_bytes()`-based, RFC-recommended length) and the base32 validation of
-  supplied secrets.
+- **RFC 6238 (TOTP)** and **RFC 4226 (HOTP)** test vectors, plus 64-bit HOTP
+  counters (2^32 and `PHP_INT_MAX`) checked against values computed with an
+  independent implementation (Python `hmac`).
+- `verifyCode()`: matched slice, drift window and its bounds
+  (`MAX_DISCREPANCY`), replay floor; `verifyHotp()`: look-ahead, no look-behind,
+  argument validation.
+- `withCodeLength()` (a configured copy; the shared instance stays unchanged)
+  and the `digits` parameter of the key URI.
+- Secret handling: generation (`random_bytes()`, deprecation below 16 bytes),
+  a sweep over all 256 bytes for `isValidBase32()`, and normalization of
+  whitespace, padding and case in `getCode()` / `getKeyURI()`.
+- The constant-time comparison guard (`hash_equals()`, no `==`/`strcmp` on the
+  code), label encoding of the key URI, and that the interface covers every
+  public method.
 
 `Encoder/Base2nTest` covers the generic `Base2n` encoder, including options the
 bundle itself does not use:
@@ -84,12 +95,18 @@ bundle itself does not use:
 - Case-insensitive and strict decoding, and the constructor's parameter
   validation.
 
-Run the suite:
+### integration — `tests/Integration/`
+
+`GoogleAuthenticatorBundleTest` boots the test kernel and checks the bundle
+wiring: the service and the `GoogleAuthenticatorInterface` alias resolve to the
+same instance, and both stay public in the real (non-test) container. The
+kernel's temp dir is unique per checkout, PHP version and dependency set.
+
+Run the suites:
 
 ```bash
-composer test
-# or
-vendor/bin/phpunit --testsuite unit
+composer test               # unit
+composer test-integration   # integration
 ```
 
 ## Running a single test
@@ -103,7 +120,7 @@ vendor/bin/phpunit --testsuite unit --filter testCheckCode
 Coverage needs Xdebug or PCOV. With one of them enabled:
 
 ```bash
-XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit --coverage-text
+XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite unit,integration --coverage-text
 ```
 
 The covered sources are restricted to `src/` (see the `<source>` block in
@@ -112,9 +129,9 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs unit and integration tests on a PHP 8.3 – 8.5
-matrix, and the quality gates (PHPStan, `composer rector-check`,
-`composer cs-check`, …) on PHP 8.4. The PHP 8.3 language level is enforced by
-Rector's `php83` set and PHPStan's `phpVersion: 80300`. A green pipeline is the
-release gate.
+× highest/lowest dependency matrix, and the quality gates (PHPStan,
+`composer rector-check`, `composer cs-check`, …) on PHP 8.4. The PHP 8.3
+language level is enforced by Rector's `php83` set and PHPStan's
+`phpVersion: 80300`. A green pipeline is the release gate.
 
 [Return to the index.](index.md)

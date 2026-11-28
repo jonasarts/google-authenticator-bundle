@@ -79,4 +79,16 @@ class GoogleAuthenticatorBundleTest extends KernelTestCase
 
         $this->assertTrue(self::$kernel?->getContainer()->has(GoogleAuthenticatorInterface::class));
     }
+
+    public function testServiceIsPublic(): void
+    {
+        // CLAUDE.md: the service stays fetchable by id from the real (non-test)
+        // container. self::getContainer() would also expose private services.
+        self::bootKernel();
+        $container = self::$kernel?->getContainer();
+
+        $this->assertNotNull($container);
+        $this->assertTrue($container->has(GoogleAuthenticator::class));
+        $this->assertInstanceOf(GoogleAuthenticator::class, $container->get(GoogleAuthenticator::class));
+    }
 }
