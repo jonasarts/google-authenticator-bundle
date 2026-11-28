@@ -11,17 +11,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `GoogleAuthenticatorInterface`, registered as a public service alias of
   `GoogleAuthenticator`. Type-hint and mock the interface instead of the class.
+- `withCodeLength()`: returns a copy configured for 6 to 8 digits; the shared
+  service is not changed.
+- `isValidBase32()` (replaces `isValidBase5()`).
+- `verifyHotp()`: timing-safe HOTP verification with a bounded look-ahead,
+  returning the matched counter.
+- `GoogleAuthenticatorInterface::MAX_DISCREPANCY` (10).
 - Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
   `composer check` (all gates, report only), and a versioned pre-commit hook
   (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
   `composer hooks`).
 
+### Changed
+
+- `verifyCode()` and `checkCode()` throw an `InvalidArgumentException` for a
+  `$discrepancy` below 0 or above 10. A negative value used to reject every code
+  silently; a huge one accepted codes hours ahead and could keep a request busy
+  indefinitely.
+- `getKeyURI()` normalizes the secret like `getCode()` (whitespace, trailing `=`
+  padding) and writes it in canonical upper case; its invalid-`$type` message no
+  longer echoes the given value.
+- Test kernel: temp dir unique per checkout, PHP version and dependency set;
+  PHPUnit also fails on risky tests. CI runs the integration suite with lowest
+  dependencies too, pins GitHub Actions and CI tools to exact versions, and
+  Renovate waits 3 days before auto-merging updates.
+
 ### Deprecated
 
 - Extending `GoogleAuthenticator` is deprecated (`@final`; reported by Symfony's
   `DebugClassLoader`). The class becomes `final` in 9.0.
+- `setCodeLength()`: it changes the shared service for every later caller; use
+  `withCodeLength()`.
+- `isValidBase5()`: use `isValidBase32()`.
+- `generateSecret()` with less than 16 bytes (RFC 4226 minimum of 128 bit);
+  9.0 throws an `InvalidArgumentException`.
+
+### Fixed
+
+- `isValidBase32()` / `isValidBase5()` accepted a secret with a trailing line
+  break (`$` instead of `\z`), and `getKeyURI()` then wrote the raw line break
+  into the otpauth URI.
+
+### Security
+
+- The usage documentation no longer puts the key URI (and with it the secret)
+  into a URL, shows replay-safe `verifyCode()` with an atomic floor update as
+  the main path, marks `checkCode()` as not replay-safe, and adds security
+  considerations (rate limiting, lockout, secret storage).
 
 ## [8.2.0] - 2026-11-28
+
+**Potentially breaking:** methods that used to return a result for invalid input
+now throw an `InvalidArgumentException` (see *Changed*): `getCode()`,
+`checkCode()` and `verifyCode()` for an empty or non-base32 secret,
+`setCodeLength()` above 8 and `getKeyURI()` for a `$type` other than totp/hotp.
+For example, `checkCode($secret ?? '', $code)` returned `false` before and
+throws now. Validate the input, or catch the exception.
 
 ### Added
 

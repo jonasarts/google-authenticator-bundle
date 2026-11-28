@@ -32,10 +32,15 @@ use RuntimeException;
  */
 class GoogleAuthenticator implements GoogleAuthenticatorInterface
 {
-    /** RFC 4226 §5.3: 6 digits minimum; Google Authenticator supports 6 and 8. */
+    /** RFC 4226 §5.3: at least 6 digits; Google Authenticator supports 6 and 8. */
+    private const int MIN_CODE_LENGTH = 6;
+
     private const int MAX_CODE_LENGTH = 8;
 
-    private int $code_length = 6;
+    /** RFC 4226 R6: shared secrets of at least 128 bit. */
+    private const int MIN_SECRET_BYTES = 16;
+
+    private int $code_length = self::MIN_CODE_LENGTH;
 
     private function hashToInt(string $bytes, int $start): int
     {
@@ -64,10 +69,18 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
      *                            produce a non-RFC-4648 final character and may not
      *                            round-trip correctly with third-party apps.
      *
+     *                            Less than 16 bytes (128 bit, the RFC 4226 minimum)
+     *                            is deprecated; 9.0 throws an InvalidArgumentException
+     *                            (today a value below 1 returns an empty string).
+     *
      * @throws \Random\RandomException
      */
     public function generateSecret(int $baseLength = 20): string
     {
+        if ($baseLength < self::MIN_SECRET_BYTES) {
+            @trigger_error(sprintf('Calling %s() with less than %d bytes is deprecated since 8.3.0 and will throw an InvalidArgumentException in 9.0: RFC 4226 requires secrets of at least 128 bit.', __METHOD__, self::MIN_SECRET_BYTES), \E_USER_DEPRECATED);
+        }
+
         if ($baseLength < 1) {
             return '';
         }
@@ -81,21 +94,36 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
+     * @throws InvalidArgumentException when $length is not between 6 and 8
+     */
+    public function withCodeLength(int $length): static
+    {
+        if ($length < self::MIN_CODE_LENGTH || $length > self::MAX_CODE_LENGTH) {
+            throw new InvalidArgumentException(sprintf('code length must be between %d and %d digits (RFC 4226), %d given', self::MIN_CODE_LENGTH, self::MAX_CODE_LENGTH, $length));
+        }
+
+        $copy = clone $this;
+        $copy->code_length = $length;
+
+        return $copy;
+    }
+
+    /**
+     * Changes the shared service for every later caller (e.g. in a worker or
+     * for another tenant); use withCodeLength() instead.
+     *
      * @param int $length Number of digits, 6 to 8; values below 6 are raised to 6
      *
      * @throws InvalidArgumentException when $length exceeds 8 digits
      */
+    #[Deprecated(message: 'mutates the shared service; use withCodeLength(), which returns a configured copy', since: '8.3')]
     public function setCodeLength(int $length): static
     {
         if ($length > self::MAX_CODE_LENGTH) {
             throw new InvalidArgumentException(sprintf('code length must not exceed %d digits (RFC 4226), %d given', self::MAX_CODE_LENGTH, $length));
         }
 
-        if ($length < 6) {
-            $length = 6;
-        }
-
-        $this->code_length = $length;
+        $this->code_length = max($length, self::MIN_CODE_LENGTH);
 
         return $this;
     }
@@ -109,16 +137,22 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
         return new Base2n(5, $chars, false, false, false, '=');
     }
 
+    public function isValidBase32(string $secret): bool
+    {
+        // The whole string must be RFC 4648 base32 (case-insensitive, unpadded).
+        // \z, not $: "$" would also match before a trailing line break.
+        return 1 === preg_match('/^[A-Za-z2-7]+\z/', $secret);
+    }
+
+    #[Deprecated(message: 'use isValidBase32()', since: '8.3')]
     public function isValidBase5(string $secret): bool
     {
-        // The whole string must be RFC 4648 base32 (case-insensitive, unpadded);
-        // decode() is case-insensitive, so lowercase secrets are accepted too.
-        return 1 === preg_match('/^[A-Za-z2-7]+$/', $secret);
+        return $this->isValidBase32($secret);
     }
 
     /**
      * Strip whitespace and trailing "=" padding, then require a non-empty
-     * RFC 4648 base32 string.
+     * RFC 4648 base32 string; returned in canonical upper case.
      *
      * @throws InvalidArgumentException when $secret is not a valid base32 string
      */
@@ -126,11 +160,21 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     {
         $normalized = rtrim((string) preg_replace('/\s+/', '', $secret), '=');
 
-        if (!$this->isValidBase5($normalized)) {
+        if (!$this->isValidBase32($normalized)) {
             throw new InvalidArgumentException('secret is not a valid base32 string');
         }
 
-        return $normalized;
+        return strtoupper($normalized);
+    }
+
+    /**
+     * @throws InvalidArgumentException when $window is negative or larger than MAX_DISCREPANCY
+     */
+    private function assertWindow(int $window, string $name): void
+    {
+        if ($window < 0 || $window > self::MAX_DISCREPANCY) {
+            throw new InvalidArgumentException(sprintf('%s must be between 0 and %d, %d given', $name, self::MAX_DISCREPANCY, $window));
+        }
     }
 
     /**
@@ -171,12 +215,12 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
-     * @param string $issuer      A issuer identifier string
-     * @param string $accountname A user identifier, best to user email-address notation
-     * @param string $secret      A base32 encoded secret string
-     * @param string $prefix      Optional prefix
-     * @param string $type        Optional type; totp/hotp
-     * @param int    $counter     Optional initial counter value, required for hotp type
+     * @param string $issuer      An issuer identifier string
+     * @param string $accountname A user identifier, best in e-mail address notation
+     * @param string $secret      A base32 encoded secret (whitespace and trailing "=" padding are ignored)
+     * @param string $prefix      Optional label prefix
+     * @param string $type        totp or hotp (case-insensitive)
+     * @param int    $counter     Initial counter value, used for the hotp type
      *
      * @throws InvalidArgumentException when $secret is not a valid base32 string or $type is not totp/hotp
      */
@@ -184,13 +228,12 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     {
         // https://github.com/google/google-authenticator/wiki/Key-Uri-Format
 
-        if (!$this->isValidBase5($secret)) {
-            throw new InvalidArgumentException('secret is not a valid base32 string');
-        }
+        $secret = $this->normalizeSecret($secret);
 
         $type = strtolower($type);
         if ('totp' !== $type && 'hotp' !== $type) {
-            throw new InvalidArgumentException(sprintf('type must be "totp" or "hotp", "%s" given', $type));
+            // The given value is not echoed: it may come from user input.
+            throw new InvalidArgumentException('type must be "totp" or "hotp"');
         }
 
         if ('' !== trim($prefix)) {
@@ -204,7 +247,7 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
         }
 
         // Apps assume 6 digits; any other length must be announced.
-        if (6 !== $this->code_length) {
+        if (self::MIN_CODE_LENGTH !== $this->code_length) {
             $uri = sprintf('%s&digits=%d', $uri, $this->code_length);
         }
 
@@ -212,16 +255,19 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
-     * @param string $issuer      A issuer identifier string
-     * @param string $accountname A user identifier, best to user email-address notation
+     * Sends the otpauth URI, and with it the SECRET, to a third party (Google),
+     * whose chart service no longer exists. Do not use it.
+     *
+     * @param string $issuer      An issuer identifier string
+     * @param string $accountname A user identifier, best in e-mail address notation
      * @param string $secret      A base32 encoded secret string
-     * @param string $prefix      Optional prefix
-     * @param string $type        Optional type; totp/hotp
-     * @param int    $counter     Optional initial counter value, required for hotp type
+     * @param string $prefix      Optional label prefix
+     * @param string $type        totp or hotp (case-insensitive)
+     * @param int    $counter     Initial counter value, used for the hotp type
      *
      * @throws InvalidArgumentException when $secret is not a valid base32 string
      */
-    #[Deprecated(message: 'relies on the discontinued Google Charts API (chart.googleapis.com, shut down in 2024); use getKeyURI() (otpauth URI) and render the QR code locally instead', since: '8.0')]
+    #[Deprecated(message: 'sends the secret to the discontinued Google Charts API (chart.googleapis.com, shut down in 2024); use getKeyURI() (otpauth URI) and render the QR code locally instead', since: '8.0')]
     public function getQRCodeGoogleUrl(string $issuer, string $accountname, string $secret, string $prefix = '', string $type = 'totp', int $counter = 0): string
     {
         $qr_url = 'https://chart.googleapis.com/chart?chs=200x200&chld=M|0&cht=qr&chl=';
@@ -236,18 +282,20 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
      *
      * Enables replay defense in the CALLER: pass the last accepted slice as
      * $notBeforeSlice — only strictly-greater slices match, so a code cannot be
-     * redeemed twice. The caller persists the returned slice. This class stores
-     * nothing. Timing-safe (hash_equals).
+     * redeemed twice. The caller persists the returned slice atomically
+     * (compare-and-set). This class stores nothing. Timing-safe (hash_equals).
      *
+     * @param int      $discrepancy    accepted steps before/after the current slice, 0 to MAX_DISCREPANCY
      * @param int|null $notBeforeSlice reject matches at or below this slice (replay floor)
      * @param int|null $atTime         unix timestamp to evaluate at (default now) — for tests
      *
-     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     * @throws InvalidArgumentException when $secret is not a valid base32 string or $discrepancy is out of range
      */
     public function verifyCode(string $secret, string $code, int $discrepancy = 1, ?int $notBeforeSlice = null, ?int $atTime = null): ?int
     {
         // Validate up front, even if the replay floor skips every slice.
         $secret = $this->normalizeSecret($secret);
+        $this->assertWindow($discrepancy, 'discrepancy');
 
         $current = (int) floor(($atTime ?? time()) / 30);
 
@@ -268,7 +316,43 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     }
 
     /**
-     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     * @param int $counter   the next expected counter (not negative)
+     * @param int $lookAhead additional counters to try, 0 to MAX_DISCREPANCY
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string, $counter is negative or $lookAhead is out of range
+     */
+    public function verifyHotp(string $secret, string $code, int $counter, int $lookAhead = 0): ?int
+    {
+        $secret = $this->normalizeSecret($secret);
+
+        if ($counter < 0) {
+            throw new InvalidArgumentException(sprintf('counter must not be negative, %d given', $counter));
+        }
+
+        $this->assertWindow($lookAhead, 'look-ahead');
+
+        for ($i = 0; $i <= $lookAhead; ++$i) {
+            // Stop at the top of the counter range instead of overflowing.
+            if ($counter > \PHP_INT_MAX - $i) {
+                break;
+            }
+
+            // timing-safe comparison; getCode() is the known value, $code is user input
+            if (hash_equals($this->getCode($secret, $counter + $i), $code)) {
+                return $counter + $i;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Boolean TOTP check. NOT replay-safe: a matching code stays valid for the
+     * whole drift window. Use verifyCode() with a replay floor for logins.
+     *
+     * @param int $discrepancy accepted steps before/after the current slice, 0 to MAX_DISCREPANCY
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string or $discrepancy is out of range
      */
     public function checkCode(string $secret, string $code, int $discrepancy = 1): bool
     {

@@ -94,8 +94,7 @@ class GoogleAuthenticatorTest extends TestCase
     #[DataProvider('totpRfc6238Provider')]
     public function testTotpRfc6238(int $unixTime, string $expected): void
     {
-        $ga = $this->googleAuthenticator;
-        $ga->setCodeLength(8);
+        $ga = $this->googleAuthenticator->withCodeLength(8);
 
         $t = (int) floor($unixTime / 30);
 
@@ -150,8 +149,9 @@ class GoogleAuthenticatorTest extends TestCase
         $source = file_get_contents($file);
 
         $this->assertStringContainsString('hash_equals(', $source);
-        $this->assertStringNotContainsString('== $code', $source);
-        $this->assertStringNotContainsString('=== $code', $source);
+        $this->assertDoesNotMatchRegularExpression('/[!=]==?\s*\$code\b/', $source);
+        $this->assertDoesNotMatchRegularExpression('/\$code\s*[!=]==?/', $source);
+        $this->assertDoesNotMatchRegularExpression('/\b(strcmp|strcasecmp|strncmp)\s*\(/', $source);
     }
 
     // ---------------------------------------------------------------------
@@ -233,8 +233,7 @@ class GoogleAuthenticatorTest extends TestCase
         $base32 = $ga->getBase5Encoder('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567');
         $encoded = $base32->encode('encode this');
 
-        $this->assertNotEquals('MVXGG33EMUQHI2DJOM======', $encoded);
-        $this->assertEquals('MVXGG33EMUQHI2DJOD', $encoded);
+        $this->assertSame('MVXGG33EMUQHI2DJOD', $encoded);
     }
 
     public function testBaseEncoderHex(): void
@@ -245,8 +244,7 @@ class GoogleAuthenticatorTest extends TestCase
         $base32hex = $ga->getBase5Encoder('0123456789ABCDEFGHIJKLMNOPQRSTUV');
         $encoded = $base32hex->encode('encode this');
 
-        $this->assertNotEquals('CLN66RR4CKG78Q39EC======', $encoded);
-        $this->assertEquals('CLN66RR4CKG78Q39E3', $encoded);
+        $this->assertSame('CLN66RR4CKG78Q39E3', $encoded);
     }
 
     public function testBaseEncoderForSecretWithoutPadding(): void
@@ -256,7 +254,7 @@ class GoogleAuthenticatorTest extends TestCase
         $base32 = $ga->getBase5Encoder();
         $secret = $base32->encode('SECRET');
 
-        $this->assertEquals('KNCUGUSFKE', $secret);
+        $this->assertSame('KNCUGUSFKE', $secret);
     }
 
     /**
@@ -296,10 +294,10 @@ class GoogleAuthenticatorTest extends TestCase
         $ga = $this->googleAuthenticator;
 
         $secret = $ga->generateSecret(); // default is 20 bytes of entropy (RFC 4226 §4)
-        $this->assertEquals(32, strlen($secret)); // ceil(20 / 5 * 8) = 32
+        $this->assertSame(32, strlen($secret)); // ceil(20 / 5 * 8) = 32
 
         $plain = $ga->getBase5Encoder()->decode($secret);
-        $this->assertEquals(20, strlen((string) $plain));
+        $this->assertSame(20, strlen((string) $plain));
 
         // the default length is a multiple of 5 bytes => strictly RFC 4648 base32
         $this->assertSame($secret, $ga->getBase5Encoder()->encode($plain));
@@ -311,14 +309,14 @@ class GoogleAuthenticatorTest extends TestCase
 
         for ($i = 0; $i < 100; ++$i) {
             $secret = $ga->generateSecret($i);
-            $this->assertEquals(
+            $this->assertSame(
                 (int) ceil($i / 5 * 8),
                 strlen($secret),
                 sprintf('iteration %d', $i)
             );
 
             $plain = $ga->getBase5Encoder()->decode($secret);
-            $this->assertEquals($i, strlen((string) $plain));
+            $this->assertSame($i, strlen((string) $plain));
         }
     }
 
@@ -345,17 +343,19 @@ class GoogleAuthenticatorTest extends TestCase
         $accountname = 'test@localhost';
         $prefix = 'Test';
 
-        // totp with prefix
+        // totp with prefix; the secret is written in canonical upper case
         $uri = $ga->getKeyURI($issuer, $accountname, $secret, $prefix);
         $this->assertSame(
-            'otpauth://totp/'.$prefix.':'.rawurlencode($accountname).'?secret='.$secret.'&issuer='.$issuer,
+            'otpauth://totp/'.$prefix.':'.rawurlencode($accountname).'?secret=SECRET&issuer='.$issuer,
             $uri
         );
 
         // hotp with counter
         $uri = $ga->getKeyURI($issuer, $accountname, $secret, $prefix, 'hotp', 100);
-        $this->assertStringContainsString('otpauth://hotp/', $uri);
-        $this->assertStringContainsString('&counter=100', $uri);
+        $this->assertSame(
+            'otpauth://hotp/'.$prefix.':'.rawurlencode($accountname).'?secret=SECRET&issuer='.$issuer.'&counter=100',
+            $uri
+        );
     }
 
     public function testGetKeyUriRejectsInvalidSecret(): void
@@ -367,10 +367,10 @@ class GoogleAuthenticatorTest extends TestCase
     }
 
     /**
-     * isValidBase5() must validate the WHOLE string, not just contain one base32
+     * isValidBase32() must validate the WHOLE string, not just contain one base32
      * character. counter-example => expected validity.
      */
-    public static function isValidBase5Provider(): array
+    public static function isValidBase32Provider(): array
     {
         return [
             // valid (case-insensitive, unpadded base32)
@@ -389,10 +389,40 @@ class GoogleAuthenticatorTest extends TestCase
         ];
     }
 
-    #[DataProvider('isValidBase5Provider')]
-    public function testIsValidBase5(string $secret, bool $expected): void
+    #[DataProvider('isValidBase32Provider')]
+    public function testIsValidBase32(string $secret, bool $expected): void
+    {
+        $this->assertSame($expected, $this->googleAuthenticator->isValidBase32($secret));
+    }
+
+    #[DataProvider('isValidBase32Provider')]
+    #[IgnoreDeprecations]
+    public function testDeprecatedIsValidBase5IsAnAlias(string $secret, bool $expected): void
     {
         $this->assertSame($expected, $this->googleAuthenticator->isValidBase5($secret));
+    }
+
+    /**
+     * Sweep: every byte inserted at the start, middle and end of a valid secret.
+     * Oracle: the string consists only of RFC 4648 base32 letters (any case).
+     */
+    public function testIsValidBase32SweepOverAllBytes(): void
+    {
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz234567';
+
+        for ($byte = 0; $byte <= 255; ++$byte) {
+            $char = \chr($byte);
+
+            foreach ([$char.'ABCDEFGH', 'ABCD'.$char.'EFGH', 'ABCDEFGH'.$char] as $candidate) {
+                $expected = strspn($candidate, $alphabet) === \strlen($candidate);
+
+                $this->assertSame(
+                    $expected,
+                    $this->googleAuthenticator->isValidBase32($candidate),
+                    \sprintf('byte 0x%02X in %s', $byte, bin2hex($candidate)),
+                );
+            }
+        }
     }
 
     /**
@@ -406,14 +436,15 @@ class GoogleAuthenticatorTest extends TestCase
         $url = $ga->getQRCodeGoogleUrl('GoogleAuthenticator', 'test@localhost', 'Secret', 'Test');
 
         $urlParts = parse_url($url);
-        $this->assertEquals('https', $urlParts['scheme']);
-        $this->assertEquals('chart.googleapis.com', $urlParts['host']);
+        $this->assertSame('https', $urlParts['scheme'] ?? null);
+        $this->assertSame('chart.googleapis.com', $urlParts['host'] ?? null);
     }
 
     // ---------------------------------------------------------------------
     // Code length & misc
     // ---------------------------------------------------------------------
 
+    #[IgnoreDeprecations]
     public function testSetCodeLengthClampsAndIsFluent(): void
     {
         $ga = $this->googleAuthenticator;
@@ -432,7 +463,7 @@ class GoogleAuthenticatorTest extends TestCase
         $ga = $this->googleAuthenticator;
 
         for ($i = 0; $i < 20; ++$i) {
-            $this->assertTrue($ga->isValidBase5($ga->generateSecret()));
+            $this->assertTrue($ga->isValidBase32($ga->generateSecret()));
         }
     }
 
@@ -483,12 +514,13 @@ class GoogleAuthenticatorTest extends TestCase
         // Any other length must be announced, or the app shows 6-digit codes
         // that never match the server's 7/8-digit codes.
         foreach ([7, 8] as $length) {
-            $ga->setCodeLength($length);
-            $this->assertStringEndsWith('&digits='.$length, $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET));
-            $this->assertStringContainsString('&digits='.$length, $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'hotp', 5));
+            $configured = $ga->withCodeLength($length);
+            $this->assertStringEndsWith('&digits='.$length, $configured->getKeyURI('Issuer', 'account', self::RFC_SECRET));
+            $this->assertStringContainsString('&digits='.$length, $configured->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'hotp', 5));
         }
     }
 
+    #[IgnoreDeprecations]
     public function testSetCodeLengthAcceptsUpToEightDigitsAndRejectsMore(): void
     {
         $ga = $this->googleAuthenticator;
@@ -569,7 +601,8 @@ class GoogleAuthenticatorTest extends TestCase
                 $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', $type);
                 $this->fail(\sprintf('type "%s" must be rejected', $type));
             } catch (InvalidArgumentException $e) {
-                $this->assertStringContainsString('type must be "totp" or "hotp"', $e->getMessage());
+                // The caller-supplied value is not echoed back into the message.
+                $this->assertSame('type must be "totp" or "hotp"', $e->getMessage());
             }
         }
     }
@@ -592,8 +625,9 @@ class GoogleAuthenticatorTest extends TestCase
     public function testInterfaceCoversEveryPublicMethod(): void
     {
         // Deliberately outside the interface: the encoder is an implementation
-        // detail, getQRCodeGoogleUrl() is deprecated and will be removed.
-        $excluded = ['getBase5Encoder', 'getQRCodeGoogleUrl'];
+        // detail; getQRCodeGoogleUrl(), setCodeLength() and isValidBase5() are
+        // deprecated and will be removed.
+        $excluded = ['getBase5Encoder', 'getQRCodeGoogleUrl', 'setCodeLength', 'isValidBase5'];
 
         $public = array_map(
             static fn (ReflectionMethod $m): string => $m->getName(),
@@ -620,5 +654,217 @@ class GoogleAuthenticatorTest extends TestCase
         // Symfony's DebugClassLoader turns this into a deprecation for subclasses.
         $this->assertMatchesRegularExpression('/^\s*\*\s*@final\b/m', $doc);
         $this->assertFalse((new ReflectionClass(GoogleAuthenticator::class))->isFinal(), 'real final only in the next major');
+    }
+
+    // ---------------------------------------------------------------------
+    // Immutable code length
+    // ---------------------------------------------------------------------
+
+    public function testWithCodeLengthReturnsConfiguredCopy(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $eight = $ga->withCodeLength(8);
+
+        $this->assertNotSame($ga, $eight);
+        $this->assertInstanceOf(GoogleAuthenticator::class, $eight);
+        $this->assertSame('84755224', $eight->getCode(self::RFC_SECRET, 0));
+
+        // The original (shared) instance is untouched.
+        $this->assertSame('755224', $ga->getCode(self::RFC_SECRET, 0));
+        $this->assertStringNotContainsString('digits=', $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET));
+    }
+
+    public function testWithCodeLengthAcceptsSixToEightDigitsOnly(): void
+    {
+        for ($length = -5; $length <= 64; ++$length) {
+            try {
+                $configured = $this->googleAuthenticator->withCodeLength($length);
+                $this->assertTrue($length >= 6 && $length <= 8, \sprintf('withCodeLength(%d) must be rejected', $length));
+                $this->assertSame($length, \strlen($configured->getCode(self::RFC_SECRET, 0)));
+            } catch (InvalidArgumentException $e) {
+                $this->assertFalse($length >= 6 && $length <= 8, \sprintf('withCodeLength(%d) must be accepted', $length));
+                $this->assertSame(\sprintf('code length must be between 6 and 8 digits (RFC 4226), %d given', $length), $e->getMessage());
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Drift window bounds
+    // ---------------------------------------------------------------------
+
+    public function testDiscrepancyIsBounded(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $max = GoogleAuthenticatorInterface::MAX_DISCREPANCY;
+
+        foreach ([-1, -5, \PHP_INT_MIN, $max + 1, 100, \PHP_INT_MAX] as $discrepancy) {
+            foreach ([
+                static fn () => $ga->verifyCode(self::RFC_SECRET, '123456', $discrepancy, null, 1_700_000_000),
+                static fn () => $ga->checkCode(self::RFC_SECRET, '123456', $discrepancy),
+            ] as $call) {
+                try {
+                    $call();
+                    $this->fail(\sprintf('discrepancy %d must be rejected', $discrepancy));
+                } catch (InvalidArgumentException $e) {
+                    $this->assertSame(\sprintf('discrepancy must be between 0 and %d, %d given', $max, $discrepancy), $e->getMessage());
+                }
+            }
+        }
+
+        // The whole allowed range works; the edge of the window still matches.
+        $atTime = 1_700_000_000;
+        $current = intdiv($atTime, 30);
+        for ($discrepancy = 0; $discrepancy <= $max; ++$discrepancy) {
+            $edge = $current + $discrepancy;
+            $this->assertSame($edge, $ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $edge), $discrepancy, null, $atTime));
+        }
+    }
+
+    public function testZeroDiscrepancyAcceptsOnlyTheCurrentSlice(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $atTime = 1_700_000_000;
+        $current = intdiv($atTime, 30);
+
+        $this->assertSame($current, $ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $current), 0, null, $atTime));
+        $this->assertNull($ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $current - 1), 0, null, $atTime));
+        $this->assertNull($ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $current + 1), 0, null, $atTime));
+    }
+
+    // ---------------------------------------------------------------------
+    // HOTP: 64-bit counters and verification
+    // ---------------------------------------------------------------------
+
+    /**
+     * Expected values computed with Python's hmac/hashlib (an independent
+     * implementation), RFC secret "12345678901234567890".
+     *
+     * @return iterable<string, array{int, string}>
+     */
+    public static function hotp64BitProvider(): iterable
+    {
+        yield '2^32 - 1' => [4294967295, '117190'];
+        yield '2^32' => [4294967296, '999456'];
+        yield '2^32 + 1' => [4294967297, '108930'];
+        yield 'PHP_INT_MAX' => [\PHP_INT_MAX, '181742'];
+    }
+
+    #[DataProvider('hotp64BitProvider')]
+    public function testHotpCoversTheFull64BitCounterRange(int $counter, string $expected): void
+    {
+        $this->assertSame($expected, $this->googleAuthenticator->getCode(self::RFC_SECRET, $counter));
+    }
+
+    #[DataProvider('hotpRfc4226Provider')]
+    public function testVerifyHotpMatchesRfc4226Vectors(int $counter, string $code): void
+    {
+        $this->assertSame($counter, $this->googleAuthenticator->verifyHotp(self::RFC_SECRET, $code, $counter));
+    }
+
+    public function testVerifyHotpLookAheadWindow(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $code = $ga->getCode(self::RFC_SECRET, 7);
+
+        $this->assertSame(7, $ga->verifyHotp(self::RFC_SECRET, $code, 5, 2));
+        $this->assertNull($ga->verifyHotp(self::RFC_SECRET, $code, 5, 1));
+        // No look-behind: an already used counter never matches again.
+        $this->assertNull($ga->verifyHotp(self::RFC_SECRET, $code, 8, 5));
+        $this->assertNull($ga->verifyHotp(self::RFC_SECRET, 'Invalid', 5, 2));
+
+        // Near the top of the counter range the window stops instead of overflowing.
+        $top = $ga->getCode(self::RFC_SECRET, \PHP_INT_MAX);
+        $this->assertSame(\PHP_INT_MAX, $ga->verifyHotp(self::RFC_SECRET, $top, \PHP_INT_MAX - 1, GoogleAuthenticatorInterface::MAX_DISCREPANCY));
+        // Without a match the window runs into the top of the range and must end there.
+        $this->assertNull($ga->verifyHotp(self::RFC_SECRET, 'Invalid', \PHP_INT_MAX - 1, GoogleAuthenticatorInterface::MAX_DISCREPANCY));
+    }
+
+    public function testVerifyHotpValidatesItsArguments(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $max = GoogleAuthenticatorInterface::MAX_DISCREPANCY;
+
+        $cases = [
+            'negative counter' => [static fn () => $ga->verifyHotp(self::RFC_SECRET, '755224', -1), 'counter must not be negative, -1 given'],
+            'negative look-ahead' => [static fn () => $ga->verifyHotp(self::RFC_SECRET, '755224', 0, -1), \sprintf('look-ahead must be between 0 and %d, -1 given', $max)],
+            'look-ahead too large' => [static fn () => $ga->verifyHotp(self::RFC_SECRET, '755224', 0, $max + 1), \sprintf('look-ahead must be between 0 and %d, %d given', $max, $max + 1)],
+            'invalid secret' => [static fn () => $ga->verifyHotp('', '755224', 0), 'secret is not a valid base32 string'],
+        ];
+
+        foreach ($cases as $name => [$call, $message]) {
+            try {
+                $call();
+                $this->fail($name.' must be rejected');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame($message, $e->getMessage(), $name);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Key URI: secret normalization and label encoding
+    // ---------------------------------------------------------------------
+
+    public function testGetKeyUriNormalizesTheSecret(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $expected = 'otpauth://totp/account?secret='.self::RFC_SECRET.'&issuer=Issuer';
+
+        foreach ([
+            strtolower(self::RFC_SECRET),
+            implode(' ', str_split(self::RFC_SECRET, 4)),
+            self::RFC_SECRET."\n",
+            "\t".self::RFC_SECRET."\r\n",
+            self::RFC_SECRET.'====',
+        ] as $secret) {
+            $this->assertSame($expected, $ga->getKeyURI('Issuer', 'account', $secret), bin2hex($secret));
+        }
+    }
+
+    public function testGetKeyUriEncodesThePrefixAndIgnoresABlankOne(): void
+    {
+        $ga = $this->googleAuthenticator;
+
+        $this->assertSame(
+            'otpauth://totp/My%20Co%3Ax:a%40b.c?secret=ABCDEF&issuer=Acme%20%26%20Co',
+            $ga->getKeyURI('Acme & Co', 'a@b.c', 'ABCDEF', 'My Co:x'),
+        );
+        $this->assertSame(
+            'otpauth://totp/a%40b.c?secret=ABCDEF&issuer=Acme',
+            $ga->getKeyURI('Acme', 'a@b.c', 'ABCDEF', '   '),
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // Weak secrets
+    // ---------------------------------------------------------------------
+
+    public function testGenerateSecretBelowSixteenBytesIsDeprecated(): void
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
+            if (\E_USER_DEPRECATED === $errno) {
+                $deprecations[] = $errstr;
+            }
+
+            return true;
+        });
+
+        try {
+            foreach ([0, 1, 10, 15] as $length) {
+                $deprecations = [];
+                $this->googleAuthenticator->generateSecret($length);
+                $this->assertCount(1, $deprecations, \sprintf('%d bytes', $length));
+                $this->assertStringContainsString('less than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
+            }
+
+            foreach ([16, 20, 32] as $length) {
+                $deprecations = [];
+                $this->googleAuthenticator->generateSecret($length);
+                $this->assertSame([], $deprecations, \sprintf('%d bytes', $length));
+            }
+        } finally {
+            restore_error_handler();
+        }
     }
 }
