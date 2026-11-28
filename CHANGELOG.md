@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$discrepancy` below 0 or above 10. A negative value used to reject every code
   silently; a huge one accepted codes hours ahead and could keep a request busy
   indefinitely.
+- `getKeyURI()` throws an `InvalidArgumentException` for a negative `$counter`
+  (it was written into the URI as is).
 - `getKeyURI()` normalizes the secret like `getCode()` (whitespace, trailing `=`
   padding) and writes it in canonical upper case; its invalid-`$type` message no
   longer echoes the given value.
@@ -41,10 +43,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extending `GoogleAuthenticator` is deprecated (`@final`; reported by Symfony's
   `DebugClassLoader`). The class becomes `final` in 9.0.
 - `setCodeLength()`: it changes the shared service for every later caller; use
-  `withCodeLength()`.
+  `withCodeLength()`. Security-relevant: in a worker or with per-tenant lengths, a
+  user enrolled with 8 digits can end up being checked against 6 (100 times
+  easier to guess), or the other way round.
 - `isValidBase5()`: use `isValidBase32()`.
 - `generateSecret()` with less than 16 bytes (RFC 4226 minimum of 128 bit);
   9.0 throws an `InvalidArgumentException`.
+- Secrets shorter than 16 bytes (26 base32 characters) in `getCode()`,
+  `verifyCode()`, `verifyHotp()`, `checkCode()` and `getKeyURI()`: such a key can
+  be brute-forced offline from one observed code (e.g. after a too narrow
+  database column truncated it). One deprecation per call; 9.0 throws an
+  `InvalidArgumentException`.
 
 ### Fixed
 
@@ -58,6 +67,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   into a URL, shows replay-safe `verifyCode()` with an atomic floor update as
   the main path, marks `checkCode()` as not replay-safe, and adds security
   considerations (rate limiting, lockout, secret storage).
+- The HOTP documentation shows its own compare-and-set update (the next expected
+  counter, `hotp_counter <= :matched`); the previous "as above" pointed to the
+  TOTP pattern, whose semantics differ, and invited replays. The docs now also
+  say to confirm the enrolment code with `verifyCode()` and store its slice, to
+  consume the rate limit before verifying, and that the inline QR code needs
+  `img-src data:` in a Content Security Policy.
 
 ## [8.2.0] - 2026-11-28
 

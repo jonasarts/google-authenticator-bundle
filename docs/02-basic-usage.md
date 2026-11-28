@@ -54,8 +54,12 @@ use jonasarts\Bundle\PHPQRCodeBundle\PHPQRCode\PHPQRCodeInterface;
     // send the page with "Cache-Control: no-store"
 ```
 
-Ask the user for a first code (see below) before you activate two-factor
-authentication for the account.
+A Content Security Policy must allow the inline image (`img-src 'self' data:`).
+
+Before you activate two-factor authentication for the account, ask the user for
+a first code and confirm it with `verifyCode()` — not `checkCode()` — and store
+the returned slice right away as the replay floor (see below). Otherwise the
+confirmation code stays valid for a first login within the drift window.
 
 Login: replay-safe verification
 -------------------------------
@@ -78,9 +82,13 @@ requests with the same code both read the old floor and both succeed:
     );
 
     if (!$accepted) {
-        // wrong, expired or already used code: count the failure (see below)
+        // wrong, expired or already used code
     }
 ```
+
+Consume the rate limit **before** calling `verifyCode()` (see
+[Security considerations](#security-considerations)); counting only failed
+attempts afterwards lets concurrent requests slip past the limit.
 
 `checkCode()` returns a bool and is **not** replay-safe: a matching code stays
 valid for the whole drift window (90 seconds with the default discrepancy of 1).
@@ -113,15 +121,27 @@ caller (e.g. in a long-running worker or for another tenant).
 HOTP (counter-based codes)
 --------------------------
 
+For HOTP you store the **next expected** counter (TOTP stores the last accepted
+slice). `verifyHotp()` tries `$counter` … `$counter + $lookAhead` and returns the
+matched counter; store `matched + 1` with a compare-and-set, so two concurrent
+requests with the same code cannot both succeed:
+
 ```php
     $keyuri = $ga->getKeyURI('IssuerName', 'user@example.com', $secret, '', 'hotp', 0);
 
-    // $counter is the next expected counter of this user
-    $matched = $ga->verifyHotp($secret, $code, $counter, 2); // look-ahead 0 to 10
-    if (null !== $matched) {
-        // store $matched + 1 as the next counter, atomically (as above)
-    }
+    // $user->getHotpCounter() is the next expected counter (0 after enrolment)
+    $matched = $ga->verifyHotp($secret, $code, $user->getHotpCounter(), 2); // look-ahead 0 to 10
+
+    $accepted = null !== $matched && 1 === $connection->executeStatement(
+        'UPDATE app_user SET hotp_counter = :next
+          WHERE id = :id AND hotp_counter <= :matched',
+        ['next' => $matched + 1, 'matched' => $matched, 'id' => $user->getId()],
+    );
 ```
+
+The second of two concurrent requests finds `hotp_counter` already at
+`matched + 1` and updates no row. A match at `PHP_INT_MAX` exhausts the counter
+range; enroll the user again with a new secret.
 
 Input validation
 ----------------
@@ -132,9 +152,14 @@ Input validation
   is case-insensitive; the key URI carries it in canonical upper case.
 - `isValidBase32()` checks a secret strictly (no whitespace, padding or line
   breaks). `isValidBase5()` is a deprecated alias.
-- `getKeyURI()` accepts `totp` or `hotp` (case-insensitive) as `$type`.
-- `generateSecret()` with less than 16 bytes (128 bit, the RFC 4226 minimum) is
-  deprecated and will throw in 9.0.
+- `getKeyURI()` accepts `totp` or `hotp` (case-insensitive) as `$type` and a
+  counter that is not negative.
+- Secrets shorter than 16 bytes (26 base32 characters; RFC 4226 requires at
+  least 128 bit) are deprecated in every method that takes one, and so is
+  `generateSecret()` with less than 16 bytes; 9.0 throws an
+  `InvalidArgumentException`. Short secrets are typically truncated by a too
+  narrow database column: one observed code is enough to brute-force such a key
+  offline.
 
 Security considerations
 -----------------------
@@ -142,10 +167,11 @@ Security considerations
 The bundle computes and compares codes (timing-safe); protecting the login flow
 is the application's job:
 
-- **Rate-limit** code attempts per account and per IP, e.g. with the Symfony
-  RateLimiter component, and lock out or back off after repeated failures. A
-  6-digit code with a drift window of 1 has a 3 in 1,000,000 chance per guess;
-  without a limit it falls within hours.
+- **Rate-limit** code attempts per account (not only per session) and per IP,
+  e.g. with the Symfony RateLimiter component, and lock out or back off after
+  repeated failures. Consume the limit before verifying a code, not only after a
+  failure. A 6-digit code with a drift window of 1 has a 3 in 1,000,000 chance
+  per guess; without a limit it falls within hours.
 - **Replay**: use `verifyCode()` / `verifyHotp()` and store the floor or counter
   atomically (see above).
 - **Secrets**: store them encrypted, never log them, and never send the key URI
