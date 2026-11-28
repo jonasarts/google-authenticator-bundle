@@ -19,10 +19,11 @@ return RectorConfig::configure()
         codeQuality: true,
         codingStyle: true,
     )
-    // Framework sets are applied automatically based on installed composer
-    // versions. Symfony & PHPUnit rules activate once the optional extension
-    // packages (rector/rector-symfony, rector/rector-phpunit) are present;
-    // harmless no-op otherwise.
+    // Symfony & PHPUnit sets matching the installed composer versions. The
+    // rules ship with rector/rector itself (rector-symfony / rector-phpunit are
+    // bundled), so they are active. CI runs Rector with the highest deps
+    // (PHPUnit 13); the PHP 8.3 test jobs (PHPUnit 12) catch any rewrite that
+    // would not work on the lower version.
     ->withComposerBased(
         phpunit: true,
         symfony: true,
