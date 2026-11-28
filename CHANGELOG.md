@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `GoogleAuthenticatorInterface`, registered as a public service alias of
+  `GoogleAuthenticator`. Type-hint and mock the interface instead of the class.
 - Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
   `composer check` (all gates, report only), and a versioned pre-commit hook
   (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
   `composer hooks`).
+
+### Deprecated
+
+- Extending `GoogleAuthenticator` is deprecated (`@final`; reported by Symfony's
+  `DebugClassLoader`). The class becomes `final` in 9.0.
 
 ## [8.2.0] - 2026-11-28
 

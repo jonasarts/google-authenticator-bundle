@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Integration;
 
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\TestKernel;
 use Override;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -56,5 +57,26 @@ class GoogleAuthenticatorBundleTest extends KernelTestCase
             GoogleAuthenticator::class,
             self::getContainer()->get(GoogleAuthenticator::class),
         );
+    }
+
+    public function testInterfaceAliasResolvesToTheSameService(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $this->assertTrue($container->has(GoogleAuthenticatorInterface::class));
+        $this->assertSame(
+            $container->get(GoogleAuthenticator::class),
+            $container->get(GoogleAuthenticatorInterface::class),
+        );
+    }
+
+    public function testInterfaceAliasIsPublic(): void
+    {
+        // Like the service itself, the alias stays fetchable from the real
+        // (non-test) container.
+        self::bootKernel();
+
+        $this->assertTrue(self::$kernel?->getContainer()->has(GoogleAuthenticatorInterface::class));
     }
 }

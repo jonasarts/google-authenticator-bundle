@@ -7,3 +7,8 @@ services:
     # Keep the service public so it stays fetchable by id / injectable.
     jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator:
         public: true
+
+    # Type-hint / mock this interface; it resolves to the service above.
+    jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface:
+        alias: jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator
+        public: true

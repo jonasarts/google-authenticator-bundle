@@ -26,8 +26,11 @@ use RuntimeException;
  *
  * Provides RFC 4226 (HOTP) / RFC 6238 (TOTP) one-time-password generation and
  * verification compatible with the Google Authenticator project.
+ *
+ * @final since 8.3.0; extending this class is deprecated, it will be final in 9.0.
+ *        Type-hint and mock GoogleAuthenticatorInterface instead.
  */
-class GoogleAuthenticator
+class GoogleAuthenticator implements GoogleAuthenticatorInterface
 {
     /** RFC 4226 §5.3: 6 digits minimum; Google Authenticator supports 6 and 8. */
     private const int MAX_CODE_LENGTH = 8;

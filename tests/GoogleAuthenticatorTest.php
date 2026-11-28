@@ -18,10 +18,12 @@ namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
 
 use InvalidArgumentException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionMethod;
 
 class GoogleAuthenticatorTest extends TestCase
 {
@@ -576,5 +578,47 @@ class GoogleAuthenticatorTest extends TestCase
     {
         $this->assertStringStartsWith('otpauth://totp/', $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'TOTP'));
         $this->assertStringStartsWith('otpauth://hotp/', $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'Hotp'));
+    }
+
+    // ---------------------------------------------------------------------
+    // Interface and finality
+    // ---------------------------------------------------------------------
+
+    public function testImplementsInterface(): void
+    {
+        $this->assertInstanceOf(GoogleAuthenticatorInterface::class, $this->googleAuthenticator);
+    }
+
+    public function testInterfaceCoversEveryPublicMethod(): void
+    {
+        // Deliberately outside the interface: the encoder is an implementation
+        // detail, getQRCodeGoogleUrl() is deprecated and will be removed.
+        $excluded = ['getBase5Encoder', 'getQRCodeGoogleUrl'];
+
+        $public = array_map(
+            static fn (ReflectionMethod $m): string => $m->getName(),
+            (new ReflectionClass(GoogleAuthenticator::class))->getMethods(ReflectionMethod::IS_PUBLIC),
+        );
+
+        $this->assertNotEmpty($public);
+
+        foreach ($public as $method) {
+            if (\in_array($method, $excluded, true)) {
+                $this->assertFalse(method_exists(GoogleAuthenticatorInterface::class, $method), $method.' must not be part of the interface');
+
+                continue;
+            }
+
+            $this->assertTrue(method_exists(GoogleAuthenticatorInterface::class, $method), $method.' is public but missing from GoogleAuthenticatorInterface');
+        }
+    }
+
+    public function testClassIsMarkedFinalForTheNextMajor(): void
+    {
+        $doc = (string) (new ReflectionClass(GoogleAuthenticator::class))->getDocComment();
+
+        // Symfony's DebugClassLoader turns this into a deprecation for subclasses.
+        $this->assertMatchesRegularExpression('/^\s*\*\s*@final\b/m', $doc);
+        $this->assertFalse((new ReflectionClass(GoogleAuthenticator::class))->isFinal(), 'real final only in the next major');
     }
 }

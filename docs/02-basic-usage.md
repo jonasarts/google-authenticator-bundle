@@ -3,7 +3,23 @@ Using the bundle
 
 The service class provides methods to generate and validate One-Time-Passwords (Tokens) as provided by the Google Authenticator project.
 
-You can also use DI to retrieve the Service.
+You can also use DI to retrieve the Service. Type-hint
+`GoogleAuthenticatorInterface` (it is autowired to the bundle's service) and mock
+the interface in your tests:
+
+```php
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface;
+
+final class TwoFactorController
+{
+    public function __construct(private readonly GoogleAuthenticatorInterface $ga)
+    {
+    }
+}
+```
+
+The `GoogleAuthenticator` class is marked `@final`: extending it is deprecated
+(Symfony's debug class loader reports it), and it becomes `final` in 9.0.
 
 ```php
     // get the service
