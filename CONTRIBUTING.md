@@ -9,7 +9,7 @@ in the Composer dist.
 
 ## Requirements
 
-- PHP 8.4+ (the CI matrix runs 8.4 and 8.5)
+- PHP 8.3+ (the CI matrix runs 8.3, 8.4 and 8.5)
 - Composer 2
 
 No external services are needed for the test suites.
@@ -18,6 +18,7 @@ No external services are needed for the test suites.
 
 ```bash
 composer install
+composer hooks                  # once per clone: activate .githooks/pre-commit
 composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
 composer phpstan                # PHPStan
@@ -25,7 +26,11 @@ composer test                   # unit suite
 composer test-integration       # integration suite (boots a test kernel)
 ```
 
-Apply autofixes with `composer cs` and `composer rector`. Always run
+Apply all autofixes with `composer fix` (Rector, then PHP-CS-Fixer; or
+individually with `composer rector` / `composer cs`), review them with
+`git diff`, and run `composer check` before committing. CI only reports — it
+never pushes fixes back. The pre-commit hook (`.githooks/pre-commit`) blocks
+commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 `composer normalize` after editing `composer.json`.
 
 ## Gold standard
@@ -41,7 +46,8 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
 - **Layout**: tests in `tests/` (lowercase); PHPUnit config `phpunit.dist.xml`;
   test suites `unit` (`tests/`) and `integration` (`tests/Integration/`).
 - **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
-  `test` (= `phpunit --testsuite unit`), `test-integration`.
+  `test` (= `phpunit --testsuite unit`), `test-integration`, plus (local to
+  this bundle) `fix`, `check` and `hooks`.
 - **Docs**: `docs/index.md`, `01-install.md`, `02-basic-usage.md`, `docs/test.md`;
   changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer).
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
@@ -52,7 +58,8 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.4/8.5 × highest/lowest matrix, and the integration suite.
+unit suite on a PHP 8.3/8.4/8.5 × highest/lowest matrix, and the integration
+suite on PHP 8.3/8.4/8.5. The quality gates run on PHP 8.4.
 
 `composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
 (loader-imported `services.yaml`) that the tool cannot detect.

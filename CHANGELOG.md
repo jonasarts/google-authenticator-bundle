@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Local cleanup workflow: `composer fix` (Rector, then PHP-CS-Fixer),
+  `composer check` (all gates, report only), and a versioned pre-commit hook
+  (`.githooks/pre-commit`: cs-check, rector-check, phpstan; activate with
+  `composer hooks`).
+
 ## [8.2.0] - 2026-11-28
 
 ### Added

@@ -27,20 +27,36 @@ This pulls in PHPUnit, PHPStan, Rector and PHP-CS-Fixer (see `require-dev`).
 | Command | What it runs |
 |---------|--------------|
 | `composer test` | PHPUnit – **unit** suite (default suite) |
+| `composer test-integration` | PHPUnit – **integration** suite |
 | `composer phpstan` | Static analysis (`phpstan.dist.neon`) |
 | `composer cs-check` | PHP-CS-Fixer dry-run (report only) |
 | `composer cs` | PHP-CS-Fixer – apply fixes |
 | `composer rector-check` | Rector dry-run (report only) |
 | `composer rector` | Rector – apply changes |
+| `composer fix` | Rector, then PHP-CS-Fixer – apply all cleanups |
+| `composer check` | All local gates, report only (validate, normalize, cs, rector, phpstan, both suites, audit) |
+| `composer hooks` | Activate the repository's git hooks (`.githooks/`) |
 
-A full local check before tagging:
+CI only *reports* (dry-runs); it never pushes fixes back. Cleanups are applied
+and reviewed locally:
 
 ```bash
-composer cs-check
-composer rector-check
-composer phpstan
-composer test
+composer fix      # Rector + PHP-CS-Fixer
+git diff          # review the cleanups
+composer check    # full local check before committing / tagging
 ```
+
+`composer-require-checker check` and `composer-unused` are global tools and are
+run separately (CI runs them too).
+
+### Pre-commit hook
+
+`.githooks/pre-commit` runs `cs-check`, `rector-check` and `phpstan` when a
+commit touches PHP files, `composer.json` or `phpstan.dist.neon`, and aborts the
+commit if anything needs cleaning. It never changes files itself: run
+`composer fix`, review with `git diff`, stage and commit again. Activate it once
+per clone with `composer hooks` (`git config core.hooksPath .githooks`). The
+checks run against the working tree, not only the staged content.
 
 ## Test suite
 
@@ -95,10 +111,10 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs unit and integration tests on a PHP 8.3 – 8.5 matrix, and the quality
-gates (PHPStan, `composer rector-check`, `composer cs-check`, …) on PHP 8.4.
-The PHP 8.3 language level is enforced by Rector's `php83` set and PHPStan's
-`phpVersion: 80300`. A
-green pipeline is the release gate.
+`.github/workflows/ci.yml` runs unit and integration tests on a PHP 8.3 – 8.5
+matrix, and the quality gates (PHPStan, `composer rector-check`,
+`composer cs-check`, …) on PHP 8.4. The PHP 8.3 language level is enforced by
+Rector's `php83` set and PHPStan's `phpVersion: 80300`. A green pipeline is the
+release gate.
 
 [Return to the index.](index.md)
