@@ -34,10 +34,16 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   test kernel). `composer test` = unit; `composer test-integration` = integration.
 - The `GoogleAuthenticator` service is `public: true` so it stays fetchable /
   injectable and is not compiler-removed.
+- `src/Encoder/Base2n.php` is vendored third-party code (ademarre/binary-to-text-php
+  v3.0.0, MIT, unmaintained since 2015). Keep changes minimal and documented in
+  its docblock; it is exempt from the `@final` convention.
 - Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`. Changelog
   is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
   `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
+- CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
+  CI tools to exact versions; Renovate keeps them current with a 3-day
+  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
 - Class finality: new classes are `final` unless built for extension (abstract
   bases, documented extension points) or Doctrine entities (proxies subclass
   them). DTOs / value objects are `final readonly`. An existing non-final public
