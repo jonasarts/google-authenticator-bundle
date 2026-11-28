@@ -38,6 +38,15 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
   `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
+- Class finality: new classes are `final` unless built for extension (abstract
+  bases, documented extension points) or Doctrine entities (proxies subclass
+  them). DTOs / value objects are `final readonly`. An existing non-final public
+  class is never made `final` in a minor: mark it `@final` (docblock; Symfony's
+  DebugClassLoader reports extensions as deprecations) and make it `final` in the
+  next major. Give a service an interface (and a service alias) before it becomes
+  final, so users can still mock it. Never enable Rector's
+  `FinalizeClassesWithoutChildrenRector`: it finalizes public API without a
+  deprecation period.
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
   debug dump `config/reference.php`) is written into the bundle root.

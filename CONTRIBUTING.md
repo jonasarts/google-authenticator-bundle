@@ -50,6 +50,11 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   this bundle) `fix`, `check` and `hooks`.
 - **Docs**: `docs/index.md`, `01-install.md`, `02-basic-usage.md`, `docs/test.md`;
   changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer).
+- **Class finality**: new classes are `final` (DTOs / value objects `final
+  readonly`), except abstract bases, documented extension points and Doctrine
+  entities. Existing non-final public classes get `@final` in a minor and become
+  `final` in the next major; a service gets an interface + service alias first so
+  it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector` stays off.
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
   `.gitattributes export-ignore`. `composer.lock` is git-ignored.
 
