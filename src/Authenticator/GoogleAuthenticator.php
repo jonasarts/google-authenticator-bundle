@@ -29,6 +29,9 @@ use RuntimeException;
  */
 class GoogleAuthenticator
 {
+    /** RFC 4226 §5.3: 6 digits minimum; Google Authenticator supports 6 and 8. */
+    private const int MAX_CODE_LENGTH = 8;
+
     private int $code_length = 6;
 
     private function hashToInt(string $bytes, int $start): int
@@ -75,10 +78,16 @@ class GoogleAuthenticator
     }
 
     /**
-     * @param int $length Must at least be > 5 !
+     * @param int $length Number of digits, 6 to 8; values below 6 are raised to 6
+     *
+     * @throws InvalidArgumentException when $length exceeds 8 digits
      */
     public function setCodeLength(int $length): static
     {
+        if ($length > self::MAX_CODE_LENGTH) {
+            throw new InvalidArgumentException(sprintf('code length must not exceed %d digits (RFC 4226), %d given', self::MAX_CODE_LENGTH, $length));
+        }
+
         if ($length < 6) {
             $length = 6;
         }
@@ -105,17 +114,34 @@ class GoogleAuthenticator
     }
 
     /**
-     * @param string   $secret A Base5 encoded secret string
-     * @param int|null $time   A unix timestamp
+     * Strip whitespace and trailing "=" padding, then require a non-empty
+     * RFC 4648 base32 string.
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     */
+    private function normalizeSecret(string $secret): string
+    {
+        $normalized = rtrim((string) preg_replace('/\s+/', '', $secret), '=');
+
+        if (!$this->isValidBase5($normalized)) {
+            throw new InvalidArgumentException('secret is not a valid base32 string');
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param string   $secret A base32 encoded secret string (whitespace and trailing "=" padding are ignored)
+     * @param int|null $time   The time slice (floor(unixtime / 30)) for TOTP, or the counter for HOTP; default: current slice
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
      */
     public function getCode(string $secret, ?int $time = null): string
     {
         $time ??= (int) floor(time() / 30);
 
-        // decode
-        $base5 = $this->getBase5Encoder();
         // decode() only returns null in strict mode, which is never used here.
-        $secret = $base5->decode($secret) ?? '';
+        $secret = $this->getBase5Encoder()->decode($this->normalizeSecret($secret)) ?? '';
 
         // 8-byte big-endian counter (RFC 4226). pack('J') covers the full 64-bit
         // range; for values below 2^32 it is byte-identical to the previous
@@ -149,14 +175,19 @@ class GoogleAuthenticator
      * @param string $type        Optional type; totp/hotp
      * @param int    $counter     Optional initial counter value, required for hotp type
      *
-     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     * @throws InvalidArgumentException when $secret is not a valid base32 string or $type is not totp/hotp
      */
     public function getKeyURI(string $issuer, string $accountname, string $secret, string $prefix = '', string $type = 'totp', int $counter = 0): string
     {
         // https://github.com/google/google-authenticator/wiki/Key-Uri-Format
 
         if (!$this->isValidBase5($secret)) {
-            throw new InvalidArgumentException('secret is not a valid base5 encoded string');
+            throw new InvalidArgumentException('secret is not a valid base32 string');
+        }
+
+        $type = strtolower($type);
+        if ('totp' !== $type && 'hotp' !== $type) {
+            throw new InvalidArgumentException(sprintf('type must be "totp" or "hotp", "%s" given', $type));
         }
 
         if ('' !== trim($prefix)) {
@@ -167,6 +198,11 @@ class GoogleAuthenticator
 
         if ('hotp' === $type) {
             $uri = sprintf('%s&counter=%d', $uri, $counter);
+        }
+
+        // Apps assume 6 digits; any other length must be announced.
+        if (6 !== $this->code_length) {
+            $uri = sprintf('%s&digits=%d', $uri, $this->code_length);
         }
 
         return $uri;
@@ -202,9 +238,14 @@ class GoogleAuthenticator
      *
      * @param int|null $notBeforeSlice reject matches at or below this slice (replay floor)
      * @param int|null $atTime         unix timestamp to evaluate at (default now) — for tests
+     *
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
      */
     public function verifyCode(string $secret, string $code, int $discrepancy = 1, ?int $notBeforeSlice = null, ?int $atTime = null): ?int
     {
+        // Validate up front, even if the replay floor skips every slice.
+        $secret = $this->normalizeSecret($secret);
+
         $current = (int) floor(($atTime ?? time()) / 30);
 
         for ($i = -$discrepancy; $i <= $discrepancy; ++$i) {
@@ -223,6 +264,9 @@ class GoogleAuthenticator
         return null;
     }
 
+    /**
+     * @throws InvalidArgumentException when $secret is not a valid base32 string
+     */
     public function checkCode(string $secret, string $code, int $discrepancy = 1): bool
     {
         return null !== $this->verifyCode($secret, $code, $discrepancy);

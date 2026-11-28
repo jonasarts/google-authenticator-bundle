@@ -32,6 +32,28 @@ You can also use DI to retrieve the Service.
     }
 ```
 
+Code length
+-----------
+
+Codes have 6 digits by default. `setCodeLength()` accepts 6 to 8 digits (values
+below 6 are raised to 6, values above 8 throw an `InvalidArgumentException`).
+Set the length **before** calling `getKeyURI()`: a non-default length is
+announced to the authenticator app via the `digits` parameter of the key URI.
+
+```php
+    $ga->setCodeLength(8);
+    $keyuri = $ga->getKeyURI('IssuerName', 'test@testhost', $secret); // ...&digits=8
+```
+
+Input validation
+----------------
+
+`getCode()`, `checkCode()` and `verifyCode()` throw an `InvalidArgumentException`
+if the secret is not a non-empty RFC 4648 base32 string. Whitespace and trailing
+`=` padding are ignored, and the secret is case-insensitive. `getKeyURI()`
+requires a canonical base32 secret and a `$type` of `totp` or `hotp`
+(case-insensitive).
+
 Replay-safe verification
 ------------------------
 

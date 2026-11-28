@@ -466,4 +466,115 @@ class GoogleAuthenticatorTest extends TestCase
         $this->assertFalse($ga->checkCode(self::RFC_SECRET, ''));
         $this->assertFalse($ga->checkCode(self::RFC_SECRET, 'not-a-code'));
     }
+
+    // ---------------------------------------------------------------------
+    // Code length in the key URI, length bounds, secret and type validation
+    // ---------------------------------------------------------------------
+
+    public function testGetKeyUriAnnouncesNonDefaultCodeLength(): void
+    {
+        $ga = $this->googleAuthenticator;
+
+        // Default 6 digits: URI unchanged, apps assume 6.
+        $this->assertStringNotContainsString('digits=', $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET));
+
+        // Any other length must be announced, or the app shows 6-digit codes
+        // that never match the server's 7/8-digit codes.
+        foreach ([7, 8] as $length) {
+            $ga->setCodeLength($length);
+            $this->assertStringEndsWith('&digits='.$length, $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET));
+            $this->assertStringContainsString('&digits='.$length, $ga->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'hotp', 5));
+        }
+    }
+
+    public function testSetCodeLengthAcceptsUpToEightDigitsAndRejectsMore(): void
+    {
+        $ga = $this->googleAuthenticator;
+
+        for ($length = 6; $length <= 8; ++$length) {
+            $this->assertSame($length, \strlen($ga->setCodeLength($length)->getCode(self::RFC_SECRET, 0)));
+        }
+
+        for ($length = 9; $length <= 64; ++$length) {
+            try {
+                $ga->setCodeLength($length);
+                $this->fail(\sprintf('setCodeLength(%d) must be rejected', $length));
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('must not exceed 8 digits', $e->getMessage());
+            }
+        }
+
+        // A rejected length leaves the previous setting untouched.
+        $this->assertSame(8, \strlen($ga->getCode(self::RFC_SECRET, 0)));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidSecretProvider(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'whitespace only' => ['   '];
+        yield 'padding only' => ['===='];
+        yield 'invalid characters' => ['not!valid#'];
+        yield 'digits outside alphabet' => ['0110'];
+        yield 'padding in the middle' => ['GEZD==GNBV'];
+    }
+
+    #[DataProvider('invalidSecretProvider')]
+    public function testGetCodeRejectsInvalidSecret(string $secret): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('secret is not a valid base32 string');
+
+        $this->googleAuthenticator->getCode($secret, 0);
+    }
+
+    #[DataProvider('invalidSecretProvider')]
+    public function testVerifyAndCheckCodeRejectInvalidSecret(string $secret): void
+    {
+        $ga = $this->googleAuthenticator;
+
+        // Even when the replay floor skips every slice (no code is computed),
+        // an invalid secret must not silently yield "no match".
+        foreach ([
+            static fn () => $ga->verifyCode($secret, '123456', 1, \PHP_INT_MAX),
+            static fn () => $ga->checkCode($secret, '123456'),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('invalid secret must be rejected');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('secret is not a valid base32 string', $e->getMessage());
+            }
+        }
+    }
+
+    public function testGetCodeToleratesWhitespaceAndTrailingPadding(): void
+    {
+        $ga = $this->googleAuthenticator;
+        $expected = $ga->getCode(self::RFC_SECRET, 0);
+
+        $this->assertSame($expected, $ga->getCode(implode(' ', str_split(self::RFC_SECRET, 4)), 0));
+        $this->assertSame($expected, $ga->getCode(self::RFC_SECRET."\n", 0));
+        $this->assertSame($expected, $ga->getCode(self::RFC_SECRET.'====', 0));
+    }
+
+    public function testGetKeyUriRejectsUnknownType(): void
+    {
+        foreach (['x/y?z', 'sha1', '', 'totp2'] as $type) {
+            try {
+                $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', $type);
+                $this->fail(\sprintf('type "%s" must be rejected', $type));
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('type must be "totp" or "hotp"', $e->getMessage());
+            }
+        }
+    }
+
+    public function testGetKeyUriNormalizesTypeCase(): void
+    {
+        $this->assertStringStartsWith('otpauth://totp/', $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'TOTP'));
+        $this->assertStringStartsWith('otpauth://hotp/', $this->googleAuthenticator->getKeyURI('Issuer', 'account', self::RFC_SECRET, '', 'Hotp'));
+    }
 }
