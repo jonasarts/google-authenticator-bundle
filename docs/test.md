@@ -58,6 +58,16 @@ specification:
   (`random_bytes()`-based, RFC-recommended length) and the base32 validation of
   supplied secrets.
 
+`Encoder/Base2nTest` covers the generic `Base2n` encoder, including options the
+bundle itself does not use:
+
+- **RFC 4648** Base32 and Base64 test vectors (padded), cross-checked against
+  `base64_encode()`.
+- A round-trip sweep over every bit width (1–8), padding option and input
+  length up to 24 bytes.
+- Case-insensitive and strict decoding, and the constructor's parameter
+  validation.
+
 Run the suite:
 
 ```bash

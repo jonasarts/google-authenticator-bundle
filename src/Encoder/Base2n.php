@@ -206,7 +206,7 @@ class Base2n
      */
     public function decode(string $encodedString, bool $strict = false): ?string
     {
-        if ('' === $encodedString || '0' === $encodedString) {
+        if ('' === $encodedString) {
             // Empty string, nothing to decode
             return '';
         }

@@ -9,7 +9,8 @@
          defaultTestSuite="unit">
     <testsuites>
         <testsuite name="unit">
-            <file>tests/GoogleAuthenticatorTest.php</file>
+            <directory>tests</directory>
+            <exclude>tests/Integration</exclude>
         </testsuite>
         <testsuite name="integration">
             <directory>tests/Integration</directory>
