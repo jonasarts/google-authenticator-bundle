@@ -86,6 +86,12 @@ jobs:
       matrix:
         php: [ '8.3', '8.4', '8.5' ]
         deps: [ 'highest', 'lowest' ]
+        # Lowest deps (Symfony 7.0 and old contracts) predate PHP 8.4 and raise
+        # deprecations inside vendor/, which phpunit.dist.xml (rightly) fails on.
+        # PHP 8.3 + lowest still proves the bundle boots with ^7.0.
+        exclude:
+          - { php: '8.4', deps: 'lowest' }
+          - { php: '8.5', deps: 'lowest' }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 

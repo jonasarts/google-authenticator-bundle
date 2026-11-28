@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer echoes the given value.
 - Test kernel: temp dir unique per checkout, PHP version and dependency set;
   PHPUnit also fails on risky tests. CI runs the integration suite with lowest
-  dependencies too, pins GitHub Actions and CI tools to exact versions, and
+  dependencies too (on PHP 8.3), pins GitHub Actions and CI tools to exact versions, and
   Renovate waits 3 days before auto-merging updates.
 
 ### Deprecated

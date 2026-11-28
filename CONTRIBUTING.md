@@ -63,8 +63,10 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 `.github/workflows/ci.yml` enforces on every push/PR: `composer validate
 --strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
 `phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit and integration suites on a PHP 8.3/8.4/8.5 × highest/lowest matrix. The
-quality gates run on PHP 8.4.
+unit suite on a PHP 8.3/8.4/8.5 × highest/lowest matrix, and the integration
+suite on 8.3/8.4/8.5 with highest and on 8.3 with lowest dependencies (Symfony
+7.0 raises deprecations inside `vendor/` on PHP 8.4+). The quality gates run on
+PHP 8.4.
 
 GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
 the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)

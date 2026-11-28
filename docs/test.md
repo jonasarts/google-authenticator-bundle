@@ -128,8 +128,9 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs unit and integration tests on a PHP 8.3 – 8.5
-× highest/lowest dependency matrix, and the quality gates (PHPStan,
+`.github/workflows/ci.yml` runs unit tests on a PHP 8.3 – 8.5 × highest/lowest
+dependency matrix, integration tests on 8.3 – 8.5 with highest and on 8.3 with
+lowest dependencies (Symfony 7.0 raises deprecations inside `vendor/` on 8.4+), and the quality gates (PHPStan,
 `composer rector-check`, `composer cs-check`, …) on PHP 8.4. The PHP 8.3
 language level is enforced by Rector's `php83` set and PHPStan's
 `phpVersion: 80300`. A green pipeline is the release gate.
