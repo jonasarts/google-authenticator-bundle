@@ -7,7 +7,7 @@ other jonasarts bundles.
 
 ## Requirements
 
-- PHP 8.4+
+- PHP 8.3+
 - Composer
 
 No external services are needed — the suite is pure unit tests.
@@ -85,8 +85,10 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.4 matrix:
-`composer test`, PHPStan, `composer rector-check` and `composer cs-check`. A
+`.github/workflows/ci.yml` runs unit and integration tests on a PHP 8.3 – 8.5 matrix, and the quality
+gates (PHPStan, `composer rector-check`, `composer cs-check`, …) on PHP 8.4.
+The PHP 8.3 language level is enforced by Rector's `php83` set and PHPStan's
+`phpVersion: 80300`. A
 green pipeline is the release gate.
 
 [Return to the index.](index.md)

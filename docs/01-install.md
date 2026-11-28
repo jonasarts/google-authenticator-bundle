@@ -3,8 +3,8 @@ Setting up the bundle
 
 ## Requirements
 
-- PHP 8.4 or higher
-- Symfony 8.0 / 8.1
+- PHP 8.3 or higher
+- Symfony 7.x or 8.x (Symfony 8 itself requires PHP 8.4)
 
 ## Install the bundle
 

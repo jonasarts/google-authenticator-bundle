@@ -10,8 +10,9 @@ return RectorConfig::configure()
         __DIR__ . '/tests',
     ])
     ->withRootFiles()
-    // PHP 8.4 language-level migration set.
-    ->withPhpSets(php84: true)
+    // PHP 8.3 language level: the bundle supports PHP >= 8.3, so no 8.4-only
+    // syntax (e.g. `new Foo()->bar()` without parentheses) may be introduced.
+    ->withPhpSets(php83: true)
     // Generic quality / dead-code / coding-style sets.
     ->withPreparedSets(
         deadCode: true,

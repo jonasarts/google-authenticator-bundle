@@ -144,7 +144,7 @@ class GoogleAuthenticatorTest extends TestCase
      */
     public function testCheckCodeUsesConstantTimeComparison(): void
     {
-        $file = new ReflectionClass(GoogleAuthenticator::class)->getFileName();
+        $file = (new ReflectionClass(GoogleAuthenticator::class))->getFileName();
         $source = file_get_contents($file);
 
         $this->assertStringContainsString('hash_equals(', $source);

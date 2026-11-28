@@ -4,3 +4,4 @@ parameters:
         - src
     bootstrapFiles:
         - vendor/autoload.php
+    phpVersion: 80300
