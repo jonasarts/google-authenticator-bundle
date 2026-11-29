@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.3.0] - 2026-11-29
+
 ### Added
 
 - `GoogleAuthenticatorInterface`, registered as a public service alias of
