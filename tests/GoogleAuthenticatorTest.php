@@ -711,12 +711,13 @@ class GoogleAuthenticatorTest extends TestCase
             }
         }
 
-        // The whole allowed range works; the edge of the window still matches.
+        // The whole allowed range works; both edges of the window still match.
         $atTime = 1_700_000_000;
         $current = intdiv($atTime, 30);
         for ($discrepancy = 0; $discrepancy <= $max; ++$discrepancy) {
-            $edge = $current + $discrepancy;
-            $this->assertSame($edge, $ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $edge), $discrepancy, null, $atTime));
+            foreach ([$current + $discrepancy, $current - $discrepancy] as $edge) {
+                $this->assertSame($edge, $ga->verifyCode(self::RFC_SECRET, $ga->getCode(self::RFC_SECRET, $edge), $discrepancy, null, $atTime));
+            }
         }
     }
 
@@ -816,6 +817,7 @@ class GoogleAuthenticatorTest extends TestCase
             self::RFC_SECRET."\n",
             "\t".self::RFC_SECRET."\r\n",
             self::RFC_SECRET.'====',
+            self::RFC_SECRET."====\n",
         ] as $secret) {
             $this->assertSame($expected, $ga->getKeyURI('Issuer', 'account', $secret), bin2hex($secret));
         }
@@ -898,20 +900,64 @@ class GoogleAuthenticatorTest extends TestCase
 
         try {
             for ($length = 1; $length <= 30; ++$length) {
-                $secret = str_repeat('A', $length);
+                $canonical = str_repeat('A', $length);
                 $keyBytes = intdiv($length * 5, 8);
 
-                foreach ($calls as $name => $call) {
-                    $deprecations = [];
-                    $call($secret);
+                // The threshold applies to the normalized secret: the same key
+                // written in groups, lower case or with padding counts the same.
+                foreach ([
+                    $canonical,
+                    rtrim(chunk_split($canonical, 4, ' ')),
+                    strtolower($canonical),
+                    $canonical.'====',
+                    $canonical."====\n",
+                ] as $secret) {
+                    foreach ($calls as $name => $call) {
+                        $deprecations = [];
+                        $call($secret);
+                        $context = \sprintf('%s(%s): %d bytes', $name, json_encode($secret), $keyBytes);
 
-                    if ($keyBytes < 16) {
-                        $this->assertCount(1, $deprecations, \sprintf('%s() with %d characters (%d bytes)', $name, $length, $keyBytes));
-                        $this->assertStringContainsString('shorter than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
-                    } else {
-                        $this->assertSame([], $deprecations, \sprintf('%s() with %d characters (%d bytes)', $name, $length, $keyBytes));
+                        if ($keyBytes < 16) {
+                            $this->assertCount(1, $deprecations, $context);
+                            $this->assertStringContainsString('shorter than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
+                        } else {
+                            $this->assertSame([], $deprecations, $context);
+                        }
                     }
                 }
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * setCodeLength() and isValidBase5() are deprecated on every supported PHP
+     * version: the native #[Deprecated] attribute only reports from PHP 8.4 on,
+     * so PHP 8.3 needs a userland notice. Exactly one per call on each version.
+     */
+    public function testDeprecatedMethodsReportOncePerCallOnEveryPhpVersion(): void
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
+            if (\E_USER_DEPRECATED === $errno || \E_DEPRECATED === $errno) {
+                $deprecations[] = $errstr;
+            }
+
+            return true;
+        });
+
+        try {
+            foreach ([
+                'setCodeLength' => [static fn (GoogleAuthenticator $ga) => $ga->setCodeLength(8), 'withCodeLength'],
+                'isValidBase5' => [static fn (GoogleAuthenticator $ga) => $ga->isValidBase5('ABC'), 'isValidBase32'],
+            ] as $method => [$call, $replacement]) {
+                $deprecations = [];
+                $call(new GoogleAuthenticator());
+
+                $this->assertCount(1, $deprecations, $method.'() on PHP '.\PHP_VERSION);
+                $this->assertStringContainsString($method, $deprecations[0]);
+                $this->assertStringContainsString($replacement, $deprecations[0]);
             }
         } finally {
             restore_error_handler();

@@ -119,6 +119,11 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     #[Deprecated(message: 'mutates the shared service; use withCodeLength(), which returns a configured copy', since: '8.3')]
     public function setCodeLength(int $length): static
     {
+        // The #[Deprecated] attribute reports only from PHP 8.4 on.
+        if (\PHP_VERSION_ID < 80400) {
+            @trigger_error(sprintf('Method %s() is deprecated since 8.3, mutates the shared service; use withCodeLength(), which returns a configured copy.', __METHOD__), \E_USER_DEPRECATED);
+        }
+
         if ($length > self::MAX_CODE_LENGTH) {
             throw new InvalidArgumentException(sprintf('code length must not exceed %d digits (RFC 4226), %d given', self::MAX_CODE_LENGTH, $length));
         }
@@ -147,6 +152,11 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
     #[Deprecated(message: 'use isValidBase32()', since: '8.3')]
     public function isValidBase5(string $secret): bool
     {
+        // The #[Deprecated] attribute reports only from PHP 8.4 on.
+        if (\PHP_VERSION_ID < 80400) {
+            @trigger_error(sprintf('Method %s() is deprecated since 8.3, use isValidBase32().', __METHOD__), \E_USER_DEPRECATED);
+        }
+
         return $this->isValidBase32($secret);
     }
 

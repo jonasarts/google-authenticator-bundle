@@ -29,7 +29,8 @@ use InvalidArgumentException;
  *
  * Implementations are stateless towards callers: configuration such as the
  * code length is applied to a copy (withCodeLength()), never to the shared
- * service.
+ * service (the deprecated GoogleAuthenticator::setCodeLength() is the only
+ * exception).
  */
 interface GoogleAuthenticatorInterface
 {
