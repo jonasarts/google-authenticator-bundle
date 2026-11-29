@@ -107,7 +107,8 @@ Codes have 6 digits by default. `withCodeLength()` returns a configured copy for
 6 to 8 digits (other values throw an `InvalidArgumentException`); the shared
 service itself is not changed. Use the same copy for `getKeyURI()`, which then
 announces the length to the authenticator app (`&digits=8`), and for
-verification:
+verification. Google Authenticator supports 6 and 8 digits; check that your
+users' apps support 7 before you use it:
 
 ```php
     $ga8 = $ga->withCodeLength(8);

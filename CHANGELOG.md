@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [8.3.0] - 2026-11-29
 
+**Potentially breaking:** calls that returned a result in 8.2.0 now throw an
+`InvalidArgumentException` (see *Changed*): `verifyCode()` / `checkCode()` with a
+`$discrepancy` outside 0..10, and `getKeyURI()` with a negative `$counter`. Use a
+drift window of 1 (RFC 6238) and a counter that is not negative.
+
 ### Added
 
 - `GoogleAuthenticatorInterface`, registered as a public service alias of
@@ -59,9 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `isValidBase32()` / `isValidBase5()` accepted a secret with a trailing line
-  break (`$` instead of `\z`), and `getKeyURI()` then wrote the raw line break
-  into the otpauth URI.
+- `isValidBase5()` accepted a secret with a trailing line break (`$` instead of
+  `\z`), and `getKeyURI()` then wrote the raw line break into the otpauth URI.
+  Its replacement `isValidBase32()` rejects it.
+- The deprecations of `setCodeLength()` and `isValidBase5()` are reported on
+  PHP 8.3 as well (the native `#[Deprecated]` attribute only reports from PHP 8.4
+  on).
 
 ### Security
 
