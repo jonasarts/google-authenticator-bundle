@@ -57,6 +57,9 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector` stays off.
 - **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
   `.gitattributes export-ignore`. `composer.lock` is git-ignored.
+- **Security policy**: `SECURITY.md` (supported versions, how to report a
+  vulnerability) is user documentation and ships in the dist (not
+  `export-ignore`d).
 
 ## CI gates
 
@@ -69,9 +72,15 @@ suite on 8.3/8.4/8.5 with highest and on 8.3 with lowest dependencies (Symfony
 PHP 8.4.
 
 GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
-the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)
-keeps the pins current and waits 3 days (`minimumReleaseAge`) before it
-auto-merges an update.
+the CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, not
+`composer:v2`: setup-php installs Composer in every job). Renovate keeps the pins
+current — `helpers:pinGitHubActionDigests` for the actions, one regex
+`customManagers` entry per setup-php tool (`composer`,
+`composer-require-checker`, `composer-unused`) — and waits 3 days
+(`minimumReleaseAge`) before it auto-merges an update. Every `actions/checkout`
+step sets `persist-credentials: false`: `composer update` runs third-party
+plugin code after the checkout, which must not find the `GITHUB_TOKEN` in
+`.git/config`.
 
 `composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
 (loader-imported `services.yaml`) that the tool cannot detect.
