@@ -50,6 +50,8 @@ class GoogleAuthenticatorTest extends TestCase
     /**
      * RFC 4226 Appendix D — HOTP, SHA1, 6 digits.
      * counter => expected code.
+     *
+     * @return list<array{int, string}>
      */
     public static function hotpRfc4226Provider(): array
     {
@@ -78,6 +80,8 @@ class GoogleAuthenticatorTest extends TestCase
      * RFC 6238 Appendix B — TOTP, SHA1, 8 digits.
      * The moving factor T = floor(unixTime / 30).
      * unixTime => expected code.
+     *
+     * @return list<array{int, string}>
      */
     public static function totpRfc6238Provider(): array
     {
@@ -146,7 +150,9 @@ class GoogleAuthenticatorTest extends TestCase
     public function testCheckCodeUsesConstantTimeComparison(): void
     {
         $file = (new ReflectionClass(GoogleAuthenticator::class))->getFileName();
+        $this->assertIsString($file);
         $source = file_get_contents($file);
+        $this->assertIsString($source);
 
         $this->assertStringContainsString('hash_equals(', $source);
         $this->assertDoesNotMatchRegularExpression('/[!=]==?\s*\$code\b/', $source);
@@ -260,6 +266,8 @@ class GoogleAuthenticatorTest extends TestCase
     /**
      * Encode/decode must round-trip losslessly, including edge cases: the empty
      * string, lengths not divisible by 5 bytes, and the full byte range.
+     *
+     * @return array<string, array{string}>
      */
     public static function roundtripProvider(): array
     {
@@ -297,7 +305,8 @@ class GoogleAuthenticatorTest extends TestCase
         $this->assertSame(32, strlen($secret)); // ceil(20 / 5 * 8) = 32
 
         $plain = $ga->getBase5Encoder()->decode($secret);
-        $this->assertSame(20, strlen((string) $plain));
+        $this->assertNotNull($plain);
+        $this->assertSame(20, strlen($plain));
 
         // the default length is a multiple of 5 bytes => strictly RFC 4648 base32
         $this->assertSame($secret, $ga->getBase5Encoder()->encode($plain));
@@ -369,6 +378,8 @@ class GoogleAuthenticatorTest extends TestCase
     /**
      * isValidBase32() must validate the WHOLE string, not just contain one base32
      * character. counter-example => expected validity.
+     *
+     * @return array<string, array{string, bool}>
      */
     public static function isValidBase32Provider(): array
     {
@@ -857,7 +868,7 @@ class GoogleAuthenticatorTest extends TestCase
                 $deprecations = [];
                 $this->googleAuthenticator->generateSecret($length);
                 $this->assertCount(1, $deprecations, \sprintf('%d bytes', $length));
-                $this->assertStringContainsString('less than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
+                $this->assertStringContainsString('less than 16 bytes is deprecated since 8.3.0', implode("\n", $deprecations));
             }
 
             foreach ([16, 20, 32] as $length) {
@@ -919,7 +930,7 @@ class GoogleAuthenticatorTest extends TestCase
 
                         if ($keyBytes < 16) {
                             $this->assertCount(1, $deprecations, $context);
-                            $this->assertStringContainsString('shorter than 16 bytes is deprecated since 8.3.0', $deprecations[0]);
+                            $this->assertStringContainsString('shorter than 16 bytes is deprecated since 8.3.0', implode("\n", $deprecations));
                         } else {
                             $this->assertSame([], $deprecations, $context);
                         }
@@ -956,8 +967,8 @@ class GoogleAuthenticatorTest extends TestCase
                 $call(new GoogleAuthenticator());
 
                 $this->assertCount(1, $deprecations, $method.'() on PHP '.\PHP_VERSION);
-                $this->assertStringContainsString($method, $deprecations[0]);
-                $this->assertStringContainsString($replacement, $deprecations[0]);
+                $this->assertStringContainsString($method, implode("\n", $deprecations));
+                $this->assertStringContainsString($replacement, implode("\n", $deprecations));
             }
         } finally {
             restore_error_handler();

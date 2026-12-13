@@ -32,6 +32,10 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 
 - Test suites: `unit` (`tests/`) and `integration` (`tests/Integration/`, boots a
   test kernel). `composer test` = unit; `composer test-integration` = integration.
+- `phpunit.dist.xml` sets `<ini name="error_reporting" value="-1"/>` and fails
+  on warnings, deprecations and risky tests. Never relax that.
+- PHPStan runs on `level: max` over `src` and `tests`. Never add a baseline or
+  lower the level; fix findings.
 - The `GoogleAuthenticator` service is `public: true` so it stays fetchable /
   injectable and is not compiler-removed.
 - `src/Encoder/Base2n.php` is vendored third-party code (ademarre/binary-to-text-php

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8).
+  `hashToInt()` checks the unpacked value instead of casting it, and the
+  vendored `Base2n::encode()` splits its input with `str_split()`/`ord()`
+  instead of `unpack('C*')` (same output); the test code is typed accordingly.
+- PHPUnit reports every PHP error level (`error_reporting=-1`).
+
 ## [8.3.0] - 2026-11-29
 
 **Potentially breaking:** calls that returned a result in 8.2.0 now throw an

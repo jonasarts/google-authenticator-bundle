@@ -47,11 +47,11 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
         $input = substr($bytes, $start, strlen($bytes) - $start);
 
         $value = unpack('N', substr($input, 0, 4));
-        if (false === $value) {
+        if (false === $value || !isset($value[1]) || !is_int($value[1])) {
             throw new RuntimeException('unable to unpack hash bytes');
         }
 
-        return (int) $value[1];
+        return $value[1];
     }
 
     /**

@@ -29,7 +29,9 @@ use InvalidArgumentException;
  *
  * Third-party code, vendored from ademarre/binary-to-text-php v3.0.0 (MIT; the
  * upstream library is unmaintained since 2015). Local changes: strict types and
- * native type declarations, decode() of "0" and of padding-only input fixed.
+ * native type declarations, decode() of "0" and of padding-only input fixed,
+ * encode() splits the input with str_split()/ord() instead of unpack('C*'), so
+ * the bytes are typed as int.
  * Keep changes minimal; it is exempt from the bundle's @final convention
  * because its protected members are an upstream extension point.
  */
@@ -128,12 +130,8 @@ class Base2n
      */
     public function encode(string $rawString): string
     {
-        // Unpack string into an array of bytes
-        $bytes = unpack('C*', $rawString);
-        if (false === $bytes) {
-            // Empty input yields an empty encoding; preserve historic behaviour.
-            return '';
-        }
+        // Split string into a list of bytes (an empty input encodes to '')
+        $bytes = array_map(ord(...), str_split($rawString));
 
         $byteCount = count($bytes);
 

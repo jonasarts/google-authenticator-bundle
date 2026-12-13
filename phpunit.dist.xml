@@ -8,6 +8,9 @@
          failOnRisky="true"
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+    </php>
     <testsuites>
         <testsuite name="unit">
             <directory>tests</directory>

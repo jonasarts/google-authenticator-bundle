@@ -62,8 +62,9 @@ checks run against the working tree, not only the staged content.
 
 ## Test suite
 
-Both suites are defined in `phpunit.dist.xml`, which fails on warnings,
-deprecations and risky tests.
+Both suites are defined in `phpunit.dist.xml`, which reports every PHP error
+level (`error_reporting=-1`) and fails on warnings, deprecations and risky
+tests.
 
 ### unit — `tests/`
 
@@ -134,8 +135,8 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 `.github/workflows/ci.yml` runs unit tests on a PHP 8.3 – 8.5 × highest/lowest
 dependency matrix, integration tests on 8.3 – 8.5 with highest and on 8.3 with
-lowest dependencies (Symfony 7.0 raises deprecations inside `vendor/` on 8.4+), and the quality gates (PHPStan,
-`composer rector-check`, `composer cs-check`, …) on PHP 8.4. The PHP 8.3
+lowest dependencies (Symfony 7.0 raises deprecations inside `vendor/` on 8.4+), and the quality gates (PHPStan on
+level `max` over `src/` and `tests/`, `composer rector-check`, `composer cs-check`, …) on PHP 8.4. The PHP 8.3
 language level is enforced by Rector's `php83` set and PHPStan's
 `phpVersion: 80300`. A green pipeline is the release gate.
 
