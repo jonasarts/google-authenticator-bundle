@@ -17,9 +17,9 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator;
 
 use Deprecated;
-use InvalidArgumentException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Encoder\Base2n;
-use RuntimeException;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\InvalidArgumentException;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\RuntimeException;
 
 /**
  * GoogleAuthenticator Service.

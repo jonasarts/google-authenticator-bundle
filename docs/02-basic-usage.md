@@ -162,6 +162,21 @@ Input validation
   narrow database column: one observed code is enough to brute-force such a key
   offline.
 
+Exceptions
+----------
+
+The bundle throws only its own exceptions. All of them implement
+`jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\GoogleAuthenticatorException`,
+so one `catch` handles any error of the bundle:
+
+| Exception (`jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\…`) | Extends | Thrown when |
+|---|---|---|
+| `InvalidArgumentException` | `\InvalidArgumentException` | invalid input (see *Input validation*) or incompatible `Base2n` parameters |
+| `RuntimeException` | `\RuntimeException` | the HMAC bytes cannot be unpacked (not expected in practice) |
+
+Each class extends the SPL exception the bundle threw before 8.4, so existing
+`catch` blocks for those keep working.
+
 Security considerations
 -----------------------
 

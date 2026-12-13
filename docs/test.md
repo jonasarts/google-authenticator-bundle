@@ -90,6 +90,10 @@ specification:
 `@final` or a listed exception (`Base2n`, vendored third-party code; the bundle
 class).
 
+`ExceptionContractTest` sweeps `src/`: every `throw new` throws one of the
+bundle's own exceptions (base interface `GoogleAuthenticatorException`), and
+each of them is final and extends the SPL exception of the same name.
+
 `Encoder/Base2nTest` covers the generic `Base2n` encoder, including options the
 bundle itself does not use:
 

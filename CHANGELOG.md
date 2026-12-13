@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Own exceptions under one base interface,
+  `jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\GoogleAuthenticatorException`:
+  `InvalidArgumentException` and `RuntimeException`. Every exception the bundle
+  throws implements it, so one `catch` handles them all.
+
 ### Changed
+
+- `GoogleAuthenticator` and `Base2n` throw `Exception\InvalidArgumentException`
+  and `Exception\RuntimeException`. Each extends the SPL exception thrown
+  before (same message), so existing `catch` blocks keep working; only code
+  that compares the exact class notices the change.
 
 - PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8).
   `hashToInt()` checks the unpacked value instead of casting it, and the

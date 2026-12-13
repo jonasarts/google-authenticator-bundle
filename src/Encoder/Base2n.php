@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Encoder;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\InvalidArgumentException;
 
 /**
  * Class for binary-to-text encoding with a base of 2^n.
@@ -31,7 +31,8 @@ use InvalidArgumentException;
  * upstream library is unmaintained since 2015). Local changes: strict types and
  * native type declarations, decode() of "0" and of padding-only input fixed,
  * encode() splits the input with str_split()/ord() instead of unpack('C*'), so
- * the bytes are typed as int.
+ * the bytes are typed as int, and it throws the bundle's
+ * Exception\InvalidArgumentException (an SPL InvalidArgumentException).
  * Keep changes minimal; it is exempt from the bundle's @final convention
  * because its protected members are an upstream extension point.
  */

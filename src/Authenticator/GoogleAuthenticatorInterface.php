@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator;
 
-use InvalidArgumentException;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\InvalidArgumentException;
 
 /**
  * RFC 4226 (HOTP) / RFC 6238 (TOTP) one-time passwords, compatible with

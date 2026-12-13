@@ -14,8 +14,8 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Encoder;
 
 use ErrorException;
-use InvalidArgumentException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Encoder\Base2n;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

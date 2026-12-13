@@ -16,9 +16,9 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
 
-use InvalidArgumentException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface;
+use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
