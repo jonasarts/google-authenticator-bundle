@@ -1,5 +1,4 @@
-Setting up the bundle
-=====================
+# Setting up the bundle
 
 ## Requirements
 

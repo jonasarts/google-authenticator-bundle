@@ -1,5 +1,4 @@
-Testing the bundle
-==================
+# Testing the bundle
 
 This bundle ships a real test suite plus the usual static-analysis and
 code-style tooling. All commands are exposed as Composer scripts, mirroring the
@@ -11,7 +10,7 @@ other jonasarts bundles.
 - Composer
 
 No external services are needed. The unit suite is pure PHP; the integration
-suite boots a small test kernel (`tests/TestKernel.php`) in a temporary
+suite boots a small test kernel (`tests/Support/TestKernel.php`) in a temporary
 directory.
 
 ## Install the dev dependencies
@@ -66,7 +65,7 @@ Both suites are defined in `phpunit.dist.xml`, which reports every PHP error
 level (`error_reporting=-1`) and fails on warnings, deprecations and risky
 tests.
 
-### unit — `tests/`
+### unit — `tests/Unit/`
 
 `GoogleAuthenticatorTest` exercises the TOTP/HOTP core against the official
 specification:
@@ -94,7 +93,7 @@ class).
 bundle's own exceptions (base interface `GoogleAuthenticatorException`), and
 each of them is final and extends the SPL exception of the same name.
 
-`Encoder/Base2nTest` covers the generic `Base2n` encoder, including options the
+`Encoder/Base2nTest` (`tests/Unit/Encoder/`) covers the generic `Base2n` encoder, including options the
 bundle itself does not use:
 
 - **RFC 4648** Base32 and Base64 test vectors (padded), cross-checked against
@@ -139,9 +138,13 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 `.github/workflows/ci.yml` runs unit tests on a PHP 8.3 – 8.5 × highest/lowest
 dependency matrix, integration tests on 8.3 – 8.5 with highest and on 8.3 with
-lowest dependencies (Symfony 7.0 raises deprecations inside `vendor/` on 8.4+), and the quality gates (PHPStan on
-level `max` over `src/` and `tests/`, `composer rector-check`, `composer cs-check`, …) on PHP 8.4. The PHP 8.3
-language level is enforced by Rector's `php83` set and PHPStan's
-`phpVersion: 80300`. A green pipeline is the release gate.
+lowest dependencies (FrameworkBundle's lowest `symfony/cache-contracts` raises
+deprecations inside `vendor/` on 8.4+), and the quality gates (PHPStan on level
+`max` over `src/` and `tests/`, `composer rector-check`, `composer cs-check`, …)
+on PHP 8.4. The PHP 8.3 language level is enforced by Rector's `php83` set and
+PHPStan's `phpVersion: 80300`. The `bc` job compares the public API with the
+latest release tag (`roave/backward-compatibility-check`) and fails on any break,
+unless `CHANGELOG.md` announces the next major (`Next release: X.0.0`). A green
+pipeline is the release gate.
 
 [Return to the index.](index.md)

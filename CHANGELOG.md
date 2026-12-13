@@ -37,6 +37,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GITHUB_TOKEN` from `.git/config`; Composer is pinned to an exact version
   (`composer:2.11.4`, was `composer:v2`). Renovate keeps the exact versions of
   Composer, composer-require-checker and composer-unused in the CI current.
+- Symfony `^7.4 || ^8.0` (was `^7.0 || ^8.0`): Symfony 7.0-7.3 are out of
+  support; 7.4 is the LTS line.
+- The services are configured in `config/services.php` (was
+  `config/services.yaml`), so `symfony/yaml` is no longer required.
+- Tests: `tests/Unit`, `tests/Integration` and `tests/Support`; the unit suite
+  selects `tests/Unit`.
+- Every PHP file carries the shared file header (kept by PHP-CS-Fixer); the
+  vendored `Base2n` keeps its upstream copyright header.
+- Docs: all headings in ATX (`#`).
+- CI: a backward-compatibility job (`roave/backward-compatibility-check`)
+  compares the public API with the latest release tag.
+
+### Fixed
+
+- `symfony/config` is required: the service loader and `AbstractBundle` need it
+  at runtime, and so far it was only installed through the dev dependency
+  `symfony/framework-bundle`, so an application without FrameworkBundle could
+  not boot the bundle.
 
 ## [8.3.0] - 2026-11-29
 

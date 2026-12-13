@@ -1,11 +1,13 @@
 # Contributing
 
-This bundle follows the shared jonasarts Symfony-bundle conventions.
-**`registry2-bundle` is the canonical template**; this bundle is kept aligned
-with it and checked by `registry2-bundle/tools/drift-lint.sh`.
+This bundle follows the shared jonasarts package conventions. The **gold standard**
+lives in one place, the `CONTRIBUTING.md` of
+[registry2-bundle](https://github.com/jonasarts/registry2-bundle/blob/main/CONTRIBUTING.md#gold-standard-all-active-bundles),
+and `registry2-bundle/tools/drift-lint.sh` checks every package against it. This file
+lists only what is specific to this bundle and where it deviates.
 
-This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not
-in the Composer dist.
+This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not in the
+Composer dist.
 
 ## Requirements
 
@@ -26,73 +28,36 @@ composer test                   # unit suite
 composer test-integration       # integration suite (boots a test kernel)
 ```
 
-Apply all autofixes with `composer fix` (Rector, then PHP-CS-Fixer; or
-individually with `composer rector` / `composer cs`), review them with
-`git diff`, and run `composer check` before committing. CI only reports — it
-never pushes fixes back. The pre-commit hook (`.githooks/pre-commit`) blocks
-commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
-`composer normalize` after editing `composer.json`.
+Apply all autofixes with `composer fix` (Rector, then PHP-CS-Fixer; or individually with
+`composer rector` / `composer cs`), review them with `git diff`, and run
+`composer check` before committing. CI only reports — it never pushes fixes back. The
+pre-commit hook (`.githooks/pre-commit`) blocks commits that fail `cs-check`,
+`rector-check` or `phpstan`. Always run `composer normalize` after editing
+`composer.json`. Details: [docs/test.md](docs/test.md).
 
-## Gold standard
+## Specific to this bundle
 
-- **composer.json**: no `version` field; `type: "symfony-bundle"`,
-  `minimum-stability: "stable"`, `prefer-stable: true`,
-  `config.sort-packages: true`. `require` is minimal — `php` plus the
-  `symfony/*` runtime components at `^7.0 || ^8.0`. `symfony/yaml` is a **runtime**
-  dependency (the bundle imports `config/services.yaml`). Dev tooling pinned:
-  PHPUnit `^12.0 || ^13.0`, php-cs-fixer `^3.95`, phpstan `^2.0`, rector `^2.0`.
-  Field order/format is owned by `composer normalize`; the bundle must pass
-  `composer validate --strict` and `composer normalize --dry-run`.
-- **Layout**: tests in `tests/` (lowercase); PHPUnit config `phpunit.dist.xml`;
-  test suites `unit` (`tests/`) and `integration` (`tests/Integration/`).
-- **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
-  `test` (= `phpunit --testsuite unit`), `test-integration`, plus (local to
-  this bundle) `fix`, `check` and `hooks`.
-- **Docs**: `docs/index.md`, `01-install.md`, `02-basic-usage.md`, `docs/test.md`;
-  changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer).
-- **Class finality**: new classes are `final` (DTOs / value objects `final
-  readonly`), except abstract bases, documented extension points and Doctrine
-  entities. Existing non-final public classes get `@final` in a minor and become
-  `final` in the next major; a service gets an interface + service alias first so
-  it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector` stays off.
-- **Dist hygiene**: dev/test/doc/CI/tooling files are kept out of the dist via
-  `.gitattributes export-ignore`. `composer.lock` is git-ignored.
-- **Security policy**: `SECURITY.md` (supported versions, how to report a
-  vulnerability) is user documentation and ships in the dist (not
-  `export-ignore`d).
-
-## CI gates
-
-`.github/workflows/ci.yml` enforces on every push/PR: `composer validate
---strict`, `composer normalize --dry-run`, `cs-check`, `rector-check`,
-`phpstan`, `composer-require-checker`, `composer-unused`, `composer audit`, the
-unit suite on a PHP 8.3/8.4/8.5 × highest/lowest matrix, and the integration
-suite on 8.3/8.4/8.5 with highest and on 8.3 with lowest dependencies (Symfony
-7.0 raises deprecations inside `vendor/` on PHP 8.4+). The quality gates run on
-PHP 8.4.
-
-GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
-the CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, not
-`composer:v2`: setup-php installs Composer in every job). Renovate keeps the pins
-current — `helpers:pinGitHubActionDigests` for the actions, one regex
-`customManagers` entry per setup-php tool (`composer`,
-`composer-require-checker`, `composer-unused`) — and waits 3 days
-(`minimumReleaseAge`) before it auto-merges an update. Every `actions/checkout`
-step sets `persist-credentials: false`: `composer update` runs third-party
-plugin code after the checkout, which must not find the `GITHUB_TOKEN` in
-`.git/config`.
-
-`composer-unused.php` ignores `symfony/yaml` — a real runtime dependency
-(loader-imported `services.yaml`) that the tool cannot detect.
+- **composer.json**: `require` is `php`, `symfony/config`, `symfony/dependency-injection`
+  and `symfony/http-kernel`. `symfony/config` is needed at runtime by the PHP service
+  loader and by `AbstractBundle`, but no class of the bundle names it, so
+  `composer-unused.php` filters it (composer-unused would report it as unused).
+- **Services**: `config/services.php` registers the `GoogleAuthenticator` service and the
+  `GoogleAuthenticatorInterface` alias, both public; the integration test checks them
+  against the real container.
+- **Vendored code**: `src/Encoder/Base2n.php` comes from ademarre/binary-to-text-php
+  v3.0.0 (MIT). It keeps its upstream copyright header (left out of PHP-CS-Fixer and of
+  drift-lint's header check), is exempt from the finality convention, and local changes
+  stay minimal and are listed in its docblock.
+- **Docs**: no configuration, so `docs/02-basic-usage.md` follows `01-install.md`. No
+  upgrade guide yet (no major since the house format).
+- **CI**: no services. The integration suite runs lowest dependencies only on PHP 8.3:
+  FrameworkBundle's lowest `symfony/cache-contracts` raises PHP 8.4 deprecations.
 
 ## Releasing
 
-1. Move the `CHANGELOG.md` `Unreleased` section to the new version.
-2. Ensure CI is green.
-3. For a new major, check backward compatibility and bump SemVer accordingly.
-4. Create the annotated tag on the release commit and push it; Packagist syncs
-   via webhook. No GitHub release is created — the tag and `CHANGELOG.md` are
-   the release record:
-   `git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`
-5. Spot-check `composer archive` — no `tests/`, `docs/`, CI/tooling configs,
-   `CONTRIBUTING.md` or `CLAUDE.md` in the dist.
+As in the gold standard: move the `CHANGELOG.md` `Unreleased` section to the new
+version, make sure CI is green (including the backward-compatibility job), then create
+and push the annotated tag (no GitHub release):
+`git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`. Spot-check
+`composer archive` — no `tests/`, `docs/`, CI/tooling configs, `CONTRIBUTING.md` or
+`CLAUDE.md`.

@@ -9,9 +9,10 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 - After editing `composer.json`, run `composer normalize` and
   `composer validate --strict`. `composer normalize` owns field order/format.
 - Keep `require` minimal and correct: `php` + the `symfony/*` components used at
-  runtime, at `^7.0 || ^8.0`. `symfony/yaml` stays in `require` (the bundle imports
-  `config/services.yaml`); composer-unused falsely flags it (ignored via
-  `composer-unused.php`).
+  runtime, at `^7.4 || ^8.0`. Services are configured in `config/services.php`
+  (never YAML/XML). `symfony/config` stays in `require`: the PHP loader and
+  `AbstractBundle` need it at runtime; composer-unused cannot see that and
+  falsely flags it (ignored via `composer-unused.php`).
 - Before claiming done, all gates must pass: `composer validate --strict`,
   `composer normalize --dry-run`, `composer cs-check`, `composer rector-check`,
   `composer phpstan`, `composer test`, `composer test-integration`,
@@ -30,8 +31,9 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 
 ## Conventions
 
-- Test suites: `unit` (`tests/`) and `integration` (`tests/Integration/`, boots a
-  test kernel). `composer test` = unit; `composer test-integration` = integration.
+- Tests: `tests/Unit`, `tests/Integration` (boots the test kernel) and
+  `tests/Support` (the kernel); the suites `unit` and `integration` select their
+  directory. `composer test` = unit; `composer test-integration` = integration.
 - `phpunit.dist.xml` sets `<ini name="error_reporting" value="-1"/>` and fails
   on warnings, deprecations and risky tests. Never relax that.
 - PHPStan runs on `level: max` over `src` and `tests`. Never add a baseline or
@@ -39,7 +41,7 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
 - Exceptions: the bundle throws only its own exceptions, all under one base
   interface (`Exception\GoogleAuthenticatorException extends Throwable`). Each
   concrete class is `final` and extends the SPL exception it replaces, so
-  existing `catch` blocks keep working. `tests/ExceptionContractTest.php` sweeps
+  existing `catch` blocks keep working. `tests/Unit/ExceptionContractTest.php` sweeps
   every `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
 - Error surface: PHPStan checks `@throws` (`exceptions.check.missingCheckedExceptionInThrows`
   and `tooWideThrowType: true`; `checkedExceptionClasses`:
@@ -52,10 +54,17 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   injectable and is not compiler-removed.
 - `src/Encoder/Base2n.php` is vendored third-party code (ademarre/binary-to-text-php
   v3.0.0, MIT, unmaintained since 2015). Keep changes minimal and documented in
-  its docblock; it is exempt from the `@final` convention.
-- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`. Changelog
-  is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section is
-  `Unreleased` until tagged.
+  its docblock; it is exempt from the `@final` convention, keeps its upstream
+  copyright header and is therefore left out of PHP-CS-Fixer (`notPath`) and of
+  drift-lint's header check.
+- Docs: `docs/index.md`, numbered topics (contiguous), `docs/test.md`; every
+  heading in ATX (`#`). Upgrade guides would be `UPGRADE-X.0.md` at the root.
+  Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); top section
+  is `Unreleased` until tagged; a planned major adds `Next release: X.0.0`.
+- Every PHP file starts with the shared file header, kept by PHP-CS-Fixer's
+  `header_comment` (except the vendored `Base2n`). The tool configs run on PHP
+  8.3 too: `(new X())->` keeps its parentheses. Rector skips
+  `RenameMethodRector` in `tests/`.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
 - CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
   CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, never
@@ -63,6 +72,10 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   current (`helpers:pinGitHubActionDigests` for actions, one regex
   `customManagers` entry per setup-php tool) with a 3-day `minimumReleaseAge`
   before auto-merge. Never switch back to floating tags.
+- CI: the `bc` job (verbatim from registry2) checks backward compatibility against
+  the latest `vX.Y.Z` tag; never silence a finding - restore compatibility or plan
+  the major. `.editorconfig`, `.gitignore`, `renovate.json`, `.claude/settings.json`
+  and `.githooks/pre-commit` are byte-identical to registry2's copies.
 - CI: every `actions/checkout` step has `with: { persist-credentials: false }`
   (`composer update` runs third-party plugin code after the checkout; it must
   not find the `GITHUB_TOKEN` in `.git/config`).

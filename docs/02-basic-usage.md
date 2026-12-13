@@ -1,12 +1,10 @@
-Using the bundle
-================
+# Using the bundle
 
 The service generates and verifies one-time passwords (TOTP, RFC 6238, and
 HOTP, RFC 4226) compatible with Google Authenticator and other authenticator
 apps.
 
-Getting the service
--------------------
+## Getting the service
 
 Type-hint `GoogleAuthenticatorInterface` (it is autowired to the bundle's
 service) and mock the interface in your tests:
@@ -28,8 +26,7 @@ Outside a container, create it with
 The `GoogleAuthenticator` class is marked `@final`: extending it is deprecated
 (Symfony's debug class loader reports it), and it becomes `final` in 9.0.
 
-Enrolment: secret and QR code
------------------------------
+## Enrolment: secret and QR code
 
 ```php
     // 20 random bytes (160 bit), Base32-encoded. Store it encrypted, never log it.
@@ -61,8 +58,7 @@ a first code and confirm it with `verifyCode()` — not `checkCode()` — and st
 the returned slice right away as the replay floor (see below). Otherwise the
 confirmation code stays valid for a first login within the drift window.
 
-Login: replay-safe verification
--------------------------------
+## Login: replay-safe verification
 
 `verifyCode()` returns the matched absolute time-slice (`floor(unixtime / 30)`)
 or `null`. The bundle stays stateless: you store the last accepted slice and pass
@@ -100,8 +96,7 @@ and after the current one; other values throw an `InvalidArgumentException`.
 Keep it at 1 (RFC 6238 §5.2): every additional step raises an attacker's
 success rate per guess.
 
-Code length
------------
+## Code length
 
 Codes have 6 digits by default. `withCodeLength()` returns a configured copy for
 6 to 8 digits (other values throw an `InvalidArgumentException`); the shared
@@ -119,8 +114,7 @@ users' apps support 7 before you use it:
 `setCodeLength()` is deprecated: it changes the shared service for every later
 caller (e.g. in a long-running worker or for another tenant).
 
-HOTP (counter-based codes)
---------------------------
+## HOTP (counter-based codes)
 
 For HOTP you store the **next expected** counter (TOTP stores the last accepted
 slice). `verifyHotp()` tries `$counter` … `$counter + $lookAhead` and returns the
@@ -144,8 +138,7 @@ The second of two concurrent requests finds `hotp_counter` already at
 `matched + 1` and updates no row. A match at `PHP_INT_MAX` exhausts the counter
 range; enroll the user again with a new secret.
 
-Input validation
-----------------
+## Input validation
 
 - `getCode()`, `verifyCode()`, `verifyHotp()`, `checkCode()` and `getKeyURI()`
   throw an `InvalidArgumentException` if the secret is not a non-empty RFC 4648
@@ -162,8 +155,7 @@ Input validation
   narrow database column: one observed code is enough to brute-force such a key
   offline.
 
-Exceptions
-----------
+## Exceptions
 
 The bundle throws only its own exceptions. All of them implement
 `jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\GoogleAuthenticatorException`,
@@ -177,8 +169,7 @@ so one `catch` handles any error of the bundle:
 Each class extends the SPL exception the bundle threw before 8.4, so existing
 `catch` blocks for those keep working.
 
-Security considerations
------------------------
+## Security considerations
 
 The bundle computes and compares codes (timing-safe); protecting the login flow
 is the application's job:
