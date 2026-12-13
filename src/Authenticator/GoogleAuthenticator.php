@@ -42,6 +42,9 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
 
     private int $code_length = self::MIN_CODE_LENGTH;
 
+    /**
+     * @throws RuntimeException when fewer than 4 bytes follow $start
+     */
     private function hashToInt(string $bytes, int $start): int
     {
         $input = substr($bytes, $start, strlen($bytes) - $start);
@@ -133,6 +136,9 @@ class GoogleAuthenticator implements GoogleAuthenticatorInterface
         return $this;
     }
 
+    /**
+     * @throws InvalidArgumentException when $chars is not a usable base32 alphabet
+     */
     public function getBase5Encoder(?string $chars = null): Base2n
     {
         // RFC 4648 base32 alphabet; case-insensitive

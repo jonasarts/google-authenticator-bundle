@@ -41,6 +41,13 @@ This file and `CONTRIBUTING.md` are `export-ignore`d.
   concrete class is `final` and extends the SPL exception it replaces, so
   existing `catch` blocks keep working. `tests/ExceptionContractTest.php` sweeps
   every `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
+- Error surface: PHPStan checks `@throws` (`exceptions.check.missingCheckedExceptionInThrows`
+  and `tooWideThrowType: true`; `checkedExceptionClasses`:
+  `GoogleAuthenticatorException`). Fix a finding by documenting the exception
+  with `@throws`. Only a checked exception that cannot occur by construction gets
+  a scoped `ignoreErrors` entry (identifier `missingType.checkedException`,
+  message, path) with the reason as a comment; tests are exempt as a whole
+  (`path: tests/*`). drift-lint checks both flags.
 - The `GoogleAuthenticator` service is `public: true` so it stays fetchable /
   injectable and is not compiler-removed.
 - `src/Encoder/Base2n.php` is vendored third-party code (ademarre/binary-to-text-php

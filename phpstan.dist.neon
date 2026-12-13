@@ -7,5 +7,29 @@ parameters:
     paths:
         - src
         - tests
+    # The error surface is part of the API: every method documents, with @throws, the
+    # bundle's own exceptions (and those of a dependency it passes through, if any).
+    exceptions:
+        check:
+            missingCheckedExceptionInThrows: true
+            tooWideThrowType: true
+        checkedExceptionClasses:
+            - jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\GoogleAuthenticatorException
+    ignoreErrors:
+        # Tests let the exceptions reach PHPUnit, which is where they are expected.
+        -
+            identifier: missingType.checkedException
+            path: tests/*
+        # Checked exceptions a callee declares that cannot occur here, by construction:
+        # generateSecret() uses the default alphabet, which Base2n always accepts.
+        -
+            identifier: missingType.checkedException
+            message: '#GoogleAuthenticator::generateSecret\(\) throws checked exception jonasarts\\Bundle\\GoogleAuthenticatorBundle\\Exception\\InvalidArgumentException#'
+            path: src/Authenticator/GoogleAuthenticator.php
+        # code() reads 4 bytes at offset 0..15 of a 20-byte HMAC-SHA1, so they always exist.
+        -
+            identifier: missingType.checkedException
+            message: '#GoogleAuthenticator::code\(\) throws checked exception jonasarts\\Bundle\\GoogleAuthenticatorBundle\\Exception\\RuntimeException#'
+            path: src/Authenticator/GoogleAuthenticator.php
     bootstrapFiles:
         - vendor/autoload.php

@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   vendored `Base2n::encode()` splits its input with `str_split()`/`ord()`
   instead of `unpack('C*')` (same output); the test code is typed accordingly.
 - PHPUnit reports every PHP error level (`error_reporting=-1`).
+- PHPStan checks the error surface: every method documents, with `@throws`, the
+  `GoogleAuthenticatorException`s it throws (`missingCheckedExceptionInThrows`,
+  `tooWideThrowType`); `getBase5Encoder()` now documents its
+  `InvalidArgumentException` for an unusable alphabet.
 
 ## [8.3.0] - 2026-11-29
 
