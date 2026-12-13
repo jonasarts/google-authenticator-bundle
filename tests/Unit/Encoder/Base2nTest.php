@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Encoder;
+namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Unit\Encoder;
 
 use ErrorException;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Encoder\Base2n;

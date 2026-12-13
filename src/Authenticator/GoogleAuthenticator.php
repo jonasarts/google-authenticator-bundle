@@ -3,12 +3,9 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
- *
- * This file is based on Christian Stockers GoogleAuthenticator:
- * https://github.com/chregu/GoogleAuthenticator.php/blob/master/lib/GoogleAuthenticator.php
  *
  * This source file is subject to the MIT license that is bundled
  * with this source code in the file LICENSE.

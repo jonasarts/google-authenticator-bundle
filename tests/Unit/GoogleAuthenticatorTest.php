@@ -3,18 +3,15 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
- *
- * This file is based on Michael Kliewes GoogleAuthenticatorTest:
- * https://github.com/PHPGangsta/GoogleAuthenticator/blob/master/tests/GoogleAuthenticatorTest.php
  *
  * This source file is subject to the MIT license that is bundled
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
+namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Unit;
 
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticator;
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Authenticator\GoogleAuthenticatorInterface;

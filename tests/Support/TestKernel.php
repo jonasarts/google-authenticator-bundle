@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the google-authenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
+namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Support;
 
 use jonasarts\Bundle\GoogleAuthenticatorBundle\GoogleAuthenticatorBundle;
 use Override;
@@ -78,7 +78,7 @@ class TestKernel extends Kernel
      */
     private function tempDir(): string
     {
-        $root = \dirname(__DIR__);
+        $root = \dirname(__DIR__, 2);
         $installed = $root.'/vendor/composer/installed.json';
         $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
+namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Unit;
 
 use jonasarts\Bundle\GoogleAuthenticatorBundle\Exception\GoogleAuthenticatorException;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +26,7 @@ use SplFileInfo;
  */
 final class ExceptionContractTest extends TestCase
 {
-    private const string SRC = __DIR__.'/../src';
+    private const string SRC = __DIR__.'/../../src';
 
     /**
      * Swept over src/Exception/: every class is final, implements the base

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests;
+namespace jonasarts\Bundle\GoogleAuthenticatorBundle\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -34,7 +34,7 @@ final class FinalityConventionTest extends TestCase
 
     public function testEveryConcreteClassIsFinalMarkedFinalOrAnException(): void
     {
-        $src = __DIR__.'/../src';
+        $src = __DIR__.'/../../src';
         $checked = [];
 
         /** @var SplFileInfo $file */

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the GoogleAuthenticator bundle package.
+ * This file is part of the jonasarts/google-authenticator-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -32,6 +32,6 @@ class GoogleAuthenticatorBundle extends AbstractBundle
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        $container->import($this->getPath().'/config/services.yaml');
+        $container->import($this->getPath().'/config/services.php');
     }
 }
